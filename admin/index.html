@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ROOFI Admin Dashboard</title>
+  <meta name="description" content="Bảng điều khiển quản trị ROOFI - Quản lý sản phẩm, đơn hàng, người dùng, blog và đánh giá." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- SIDEBAR -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <div class="logo">
+        <span class="logo-icon">🛋️</span>
+        <span class="logo-text">SAIVE</span>
+      </div>
+      <span class="logo-sub">Admin Panel</span>
+    </div>
+
+    <nav class="sidebar-nav">
+      <a href="#" class="nav-item active" data-page="dashboard" id="nav-dashboard">
+        <span class="nav-icon">📊</span>
+        <span>Dashboard</span>
+      </a>
+      <a href="#" class="nav-item" data-page="products" id="nav-products">
+        <span class="nav-icon">📦</span>
+        <span>Sản phẩm</span>
+      </a>
+      <a href="#" class="nav-item" data-page="orders" id="nav-orders">
+        <span class="nav-icon">🛒</span>
+        <span>Đơn hàng</span>
+      </a>
+      <a href="#" class="nav-item" data-page="users" id="nav-users">
+        <span class="nav-icon">👥</span>
+        <span>Người dùng</span>
+      </a>
+      <a href="#" class="nav-item" data-page="blogs" id="nav-blogs">
+        <span class="nav-icon">📝</span>
+        <span>Blog</span>
+      </a>
+      <a href="#" class="nav-item" data-page="reviews" id="nav-reviews">
+        <span class="nav-icon">⭐</span>
+        <span>Đánh giá</span>
+      </a>
+    </nav>
+
+    <div class="sidebar-footer">
+      <div class="server-status" id="server-status">
+        <span class="status-dot" id="status-dot"></span>
+        <span id="status-text">Đang kết nối...</span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- MAIN CONTENT -->
+  <div class="main-wrapper">
+    <!-- TOPBAR -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="menu-toggle" id="menu-toggle" onclick="toggleSidebar()">☰</button>
+        <h1 class="page-title" id="page-title">Dashboard</h1>
+      </div>
+      <div class="topbar-right">
+        <div class="api-config">
+          <input type="text" id="api-base-url" placeholder="http://localhost:3003" value="http://localhost:3003" />
+          <button class="btn btn-sm btn-outline" onclick="reconnect()">🔗 Kết nối</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- PAGES -->
+    <main class="content" id="main-content">
+
+      <!-- DASHBOARD PAGE -->
+      <section class="page active" id="page-dashboard">
+        <div class="stats-grid">
+          <div class="stat-card" id="stat-products">
+            <div class="stat-icon">📦</div>
+            <div class="stat-info">
+              <div class="stat-value" id="count-products">—</div>
+              <div class="stat-label">Sản phẩm</div>
+            </div>
+            <div class="stat-trend up">↑</div>
+          </div>
+          <div class="stat-card" id="stat-orders">
+            <div class="stat-icon">🛒</div>
+            <div class="stat-info">
+              <div class="stat-value" id="count-orders">—</div>
+              <div class="stat-label">Đơn hàng</div>
+            </div>
+            <div class="stat-trend up">↑</div>
+          </div>
+          <div class="stat-card" id="stat-users">
+            <div class="stat-icon">👥</div>
+            <div class="stat-info">
+              <div class="stat-value" id="count-users">—</div>
+              <div class="stat-label">Người dùng</div>
+            </div>
+            <div class="stat-trend up">↑</div>
+          </div>
+          <div class="stat-card" id="stat-blogs">
+            <div class="stat-icon">📝</div>
+            <div class="stat-info">
+              <div class="stat-value" id="count-blogs">—</div>
+              <div class="stat-label">Blog</div>
+            </div>
+            <div class="stat-trend neutral">→</div>
+          </div>
+          <div class="stat-card" id="stat-reviews">
+            <div class="stat-icon">⭐</div>
+            <div class="stat-info">
+              <div class="stat-value" id="count-reviews">—</div>
+              <div class="stat-label">Đánh giá</div>
+            </div>
+            <div class="stat-trend up">↑</div>
+          </div>
+          <div class="stat-card" id="stat-revenue">
+            <div class="stat-icon">💰</div>
+            <div class="stat-info">
+              <div class="stat-value" id="count-revenue">—</div>
+              <div class="stat-label">Tổng doanh thu</div>
+            </div>
+            <div class="stat-trend up">↑</div>
+          </div>
+        </div>
+
+        <div class="dashboard-grid">
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">🕒 Đơn hàng gần đây</h2>
+            </div>
+            <div class="card-body">
+              <table class="table" id="dashboard-orders-table">
+                <thead>
+                  <tr>
+                    <th>Mã đơn</th>
+                    <th>Khách hàng</th>
+                    <th>Tổng tiền</th>
+                    <th>Trạng thái</th>
+                  </tr>
+                </thead>
+                <tbody id="dashboard-orders-body">
+                  <tr><td colspan="4" class="loading-cell">Đang tải...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">📊 Đơn hàng theo trạng thái</h2>
+            </div>
+            <div class="card-body">
+              <div id="order-status-chart" class="status-chart"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PRODUCTS PAGE -->
+      <section class="page" id="page-products">
+        <div class="page-actions">
+          <div class="search-box">
+            <input type="text" id="product-search" placeholder="🔍 Tìm sản phẩm..." oninput="filterProducts()" />
+          </div>
+          <button class="btn btn-primary" onclick="openModal('product-modal')">+ Thêm sản phẩm</button>
+        </div>
+
+        <div class="card">
+          <div class="card-body no-padding">
+            <table class="table" id="products-table">
+              <thead>
+                <tr>
+                  <th>Ảnh</th>
+                  <th>ID</th>
+                  <th>Tên sản phẩm</th>
+                  <th>Giá</th>
+                  <th>Tồn kho</th>
+                  <th>Danh mục</th>
+                  <th>Đánh giá</th>
+                  <th>Trạng thái</th>
+                  <th>Thao tác</th>
+                </tr>
+              </thead>
+              <tbody id="products-body">
+                <tr><td colspan="9" class="loading-cell">Đang tải...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ORDERS PAGE -->
+      <section class="page" id="page-orders">
+        <div class="page-actions">
+          <div class="search-box">
+            <input type="text" id="order-search" placeholder="🔍 Tìm đơn hàng..." oninput="filterOrders()" />
+          </div>
+          <div class="filter-group">
+            <button class="btn btn-primary" style="margin-right: 1rem;" onclick="openAddOrder()">+ Thêm đơn hàng</button>
+            <select id="order-status-filter" onchange="filterOrders()">
+              <option value="">Tất cả trạng thái</option>
+              <option value="pending">Chờ xác nhận</option>
+              <option value="confirmed">Đã xác nhận</option>
+              <option value="shipping">Đang giao</option>
+              <option value="delivered">Đã giao</option>
+              <option value="cancelled">Đã hủy</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-body no-padding">
+            <table class="table" id="orders-table">
+              <thead>
+                <tr>
+                  <th>Mã đơn</th>
+                  <th>Khách hàng</th>
+                  <th>Email</th>
+                  <th>Tổng tiền</th>
+                  <th>PT thanh toán</th>
+                  <th>Trạng thái</th>
+                  <th>Ngày tạo</th>
+                  <th>Thao tác</th>
+                </tr>
+              </thead>
+              <tbody id="orders-body">
+                <tr><td colspan="8" class="loading-cell">Đang tải...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- USERS PAGE -->
+      <section class="page" id="page-users">
+        <div class="page-actions">
+          <div class="search-box">
+            <input type="text" id="user-search" placeholder="🔍 Tìm người dùng..." oninput="filterUsers()" />
+          </div>
+          <button class="btn btn-primary" onclick="openModal('user-modal')">+ Thêm người dùng</button>
+        </div>
+
+        <div class="card">
+          <div class="card-body no-padding">
+            <table class="table" id="users-table">
+              <thead>
+                <tr>
+                  <th>Avatar</th>
+                  <th>Tên</th>
+                  <th>Email</th>
+                  <th>Ngày sinh</th>
+                  <th>Giới tính</th>
+                  <th>Vai trò</th>
+                  <th>Trạng thái</th>
+                  <th>Ngày tạo</th>
+                  <th>Thao tác</th>
+                </tr>
+              </thead>
+              <tbody id="users-body">
+                <tr><td colspan="9" class="loading-cell">Đang tải...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- BLOGS PAGE -->
+      <section class="page" id="page-blogs">
+        <div class="page-actions">
+          <div class="search-box">
+            <input type="text" id="blog-search" placeholder="🔍 Tìm blog..." oninput="filterBlogs()" />
+          </div>
+          <button class="btn btn-primary" onclick="openModal('blog-modal')">+ Thêm blog</button>
+        </div>
+
+        <div class="card">
+          <div class="card-body no-padding">
+            <table class="table" id="blogs-table">
+              <thead>
+                <tr>
+                  <th>Ảnh bìa</th>
+                  <th>Tiêu đề</th>
+                  <th>Tác giả</th>
+                  <th>Tags</th>
+                  <th>Trạng thái</th>
+                  <th>Ngày tạo</th>
+                  <th>Thao tác</th>
+                </tr>
+              </thead>
+              <tbody id="blogs-body">
+                <tr><td colspan="7" class="loading-cell">Đang tải...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- REVIEWS PAGE -->
+      <section class="page" id="page-reviews">
+        <div class="page-actions">
+          <div class="search-box">
+            <input type="text" id="review-search" placeholder="🔍 Tìm đánh giá..." oninput="filterReviews()" />
+          </div>
+          <div class="filter-group">
+            <select id="review-approved-filter" onchange="filterReviews()">
+              <option value="">Tất cả</option>
+              <option value="true">Đã duyệt</option>
+              <option value="false">Chờ duyệt</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-body no-padding">
+            <table class="table" id="reviews-table">
+              <thead>
+                <tr>
+                  <th>Sản phẩm</th>
+                  <th>Người dùng</th>
+                  <th>Đánh giá</th>
+                  <th>Nội dung</th>
+                  <th>Trạng thái</th>
+                  <th>Ngày</th>
+                  <th>Thao tác</th>
+                </tr>
+              </thead>
+              <tbody id="reviews-body">
+                <tr><td colspan="7" class="loading-cell">Đang tải...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- ===== MODALS ===== -->
+
+  <!-- Product Modal -->
+  <div class="modal-overlay" id="product-modal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="product-modal-title">Thêm sản phẩm</h3>
+        <button class="modal-close" onclick="closeModal('product-modal')">✕</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="product-id-field" />
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Product ID *</label>
+            <input type="text" id="product-ProductId" placeholder="P001" />
+          </div>
+          <div class="form-group">
+            <label>Danh mục ID</label>
+            <select id="product-CategoryId">
+              <option value="">-- Chọn danh mục --</option>
+              <option value="casual">Casual</option>
+              <option value="streetwear">Streetwear</option>
+              <option value="hobo">Hobo</option>
+              <option value="minimal">Minimal</option>
+              <option value="accessories">Phụ kiện</option>
+              <option value="shoes">Giày</option>
+            </select>
+          </div>
+          <div class="form-group full-width">
+            <label>Tên sản phẩm *</label>
+            <input type="text" id="product-ProductName" placeholder="Tên sản phẩm" />
+          </div>
+          <div class="form-group">
+            <label>Giá gốc (VNĐ)</label>
+            <input type="number" id="product-OriginalPrice" placeholder="0" />
+          </div>
+          <div class="form-group">
+            <label>Giá bán (VNĐ)</label>
+            <input type="number" id="product-Price" placeholder="0" />
+          </div>
+          <div class="form-group">
+            <label>Tồn kho</label>
+            <input type="number" id="product-StockQuantity" placeholder="0" />
+          </div>
+          <div class="form-group">
+            <label>Kích hoạt</label>
+            <select id="product-IsActive">
+              <option value="true">Có</option>
+              <option value="false">Không</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Nổi bật</label>
+            <select id="product-IsFeatured">
+              <option value="false">Không</option>
+              <option value="true">Có</option>
+            </select>
+          </div>
+          <div class="form-group full-width">
+            <label>URL Ảnh (mỗi dòng một URL)</label>
+            <textarea id="product-Images" rows="3" placeholder="https://..."></textarea>
+          </div>
+          <div class="form-group full-width">
+            <label>Mô tả</label>
+            <textarea id="product-Description" rows="3" placeholder="Mô tả sản phẩm..."></textarea>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline" onclick="closeModal('product-modal')">Hủy</button>
+        <button class="btn btn-primary" onclick="saveProduct()">💾 Lưu</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Order Detail Modal -->
+  <div class="modal-overlay" id="order-modal">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <h3>Chi tiết đơn hàng</h3>
+        <button class="modal-close" onclick="closeModal('order-modal')">✕</button>
+      </div>
+      <div class="modal-body" id="order-detail-body">
+      </div>
+      <div class="modal-footer">
+        <label>Cập nhật trạng thái:</label>
+        <select id="order-status-update">
+          <option value="pending">Chờ xác nhận</option>
+          <option value="confirmed">Đã xác nhận</option>
+          <option value="shipping">Đang giao</option>
+          <option value="delivered">Đã giao</option>
+          <option value="cancelled">Đã hủy</option>
+        </select>
+        <button class="btn btn-primary" onclick="updateOrderStatus()">Cập nhật</button>
+        <button class="btn btn-outline" onclick="closeModal('order-modal')">Đóng</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Create Order Modal -->
+  <div class="modal-overlay" id="order-create-modal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Thêm đơn hàng mới</h3>
+        <button class="modal-close" onclick="closeModal('order-create-modal')">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-grid">
+          <div class="form-group full-width">
+            <label>Khách hàng *</label>
+            <input type="text" id="new-order-FullName" placeholder="Họ và tên" />
+          </div>
+          <div class="form-group">
+            <label>SĐT *</label>
+            <input type="text" id="new-order-Phone" placeholder="Số điện thoại" />
+          </div>
+          <div class="form-group">
+            <label>Email *</label>
+            <input type="email" id="new-order-Email" placeholder="Email" />
+          </div>
+          <div class="form-group full-width">
+            <label>Địa chỉ giao hàng *</label>
+            <input type="text" id="new-order-ShippingAddress" placeholder="Địa chỉ" />
+          </div>
+          <div class="form-group full-width">
+            <label>Sản phẩm (Ví dụ: 1x Áo thun (M) | 1x Quần jean (32)) *</label>
+            <textarea id="new-order-Items" rows="3" placeholder="Chi tiết sản phẩm..."></textarea>
+          </div>
+          <div class="form-group">
+            <label>Tổng tiền (VNĐ) *</label>
+            <input type="number" id="new-order-TotalAmount" placeholder="0" />
+          </div>
+          <div class="form-group">
+            <label>PT Thanh toán</label>
+            <select id="new-order-PaymentMethod">
+              <option value="COD">COD</option>
+              <option value="Momo">Momo</option>
+              <option value="Bank Transfer">Chuyển khoản</option>
+            </select>
+          </div>
+          <div class="form-group full-width">
+            <label>Ghi chú</label>
+            <textarea id="new-order-Note" rows="2" placeholder="Ghi chú đơn hàng..."></textarea>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline" onclick="closeModal('order-create-modal')">Hủy</button>
+        <button class="btn btn-primary" onclick="saveOrder()">💾 Lưu đơn hàng</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- User Modal -->
+  <div class="modal-overlay" id="user-modal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="user-modal-title">Thêm người dùng</h3>
+        <button class="modal-close" onclick="closeModal('user-modal')">✕</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="user-id-field" />
+        <div class="form-grid">
+          <div class="form-group full-width">
+            <label>Email *</label>
+            <input type="email" id="user-Email" placeholder="email@example.com" />
+          </div>
+          <div class="form-group full-width">
+            <label>Họ tên</label>
+            <input type="text" id="user-DisplayName" placeholder="Nguyễn Văn A" />
+          </div>
+          <div class="form-group">
+            <label>Mật khẩu</label>
+            <input type="password" id="user-Password" placeholder="••••••••" />
+          </div>
+          <div class="form-group">
+            <label>Số điện thoại</label>
+            <input type="text" id="user-Phone" placeholder="0900000000" />
+          </div>
+          <div class="form-group">
+            <label>Ngày sinh (dd/MM/yyyy)</label>
+            <input type="text" id="user-DateOfBirth" placeholder="01/01/1990" />
+          </div>
+          <div class="form-group">
+            <label>Giới tính</label>
+            <select id="user-Gender">
+              <option value="">-- Chưa chọn --</option>
+              <option value="Male">Nam</option>
+              <option value="Female">Nữ</option>
+              <option value="Other">Khác</option>
+              <option value="Prefer not to say">Không muốn tiết lộ</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Vai trò</label>
+            <select id="user-Role">
+              <option value="user">Người dùng</option>
+              <option value="admin">Admin</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Trạng thái</label>
+            <select id="user-IsActive">
+              <option value="true">Hoạt động</option>
+              <option value="false">Bị khóa</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline" onclick="closeModal('user-modal')">Hủy</button>
+        <button class="btn btn-primary" onclick="saveUser()">💾 Lưu</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Blog Modal -->
+  <div class="modal-overlay" id="blog-modal">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <h3 id="blog-modal-title">Thêm bài viết</h3>
+        <button class="modal-close" onclick="closeModal('blog-modal')">✕</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="blog-id-field" />
+        <div class="form-grid">
+          <div class="form-group full-width">
+            <label>Tiêu đề *</label>
+            <input type="text" id="blog-Title" placeholder="Tiêu đề bài viết" />
+          </div>
+          <div class="form-group">
+            <label>Tác giả</label>
+            <input type="text" id="blog-Author" placeholder="Tên tác giả" />
+          </div>
+          <div class="form-group">
+            <label>Trạng thái</label>
+            <select id="blog-IsPublished">
+              <option value="true">Đã xuất bản</option>
+              <option value="false">Bản nháp</option>
+            </select>
+          </div>
+          <div class="form-group full-width">
+            <label>URL ảnh bìa</label>
+            <input type="text" id="blog-CoverImage" placeholder="https://..." />
+          </div>
+          <div class="form-group full-width">
+            <label>Tags (cách nhau bằng dấu phẩy)</label>
+            <input type="text" id="blog-Tags" placeholder="nội thất, phòng khách, sofa" />
+          </div>
+          <div class="form-group full-width">
+            <label>Tóm tắt</label>
+            <textarea id="blog-Summary" rows="2" placeholder="Tóm tắt bài viết..."></textarea>
+          </div>
+          <div class="form-group full-width">
+            <label>Nội dung</label>
+            <textarea id="blog-Content" rows="6" placeholder="Nội dung bài viết..."></textarea>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline" onclick="closeModal('blog-modal')">Hủy</button>
+        <button class="btn btn-primary" onclick="saveBlog()">💾 Lưu</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confirm Delete Modal -->
+  <div class="modal-overlay" id="confirm-modal">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <h3>⚠️ Xác nhận xóa</h3>
+        <button class="modal-close" onclick="closeModal('confirm-modal')">✕</button>
+      </div>
+      <div class="modal-body">
+        <p id="confirm-message">Bạn có chắc muốn xóa?</p>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline" onclick="closeModal('confirm-modal')">Hủy</button>
+        <button class="btn btn-danger" id="confirm-delete-btn">Xóa</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div class="toast-container" id="toast-container"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
