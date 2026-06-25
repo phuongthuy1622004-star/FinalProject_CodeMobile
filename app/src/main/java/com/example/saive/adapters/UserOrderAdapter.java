@@ -45,10 +45,10 @@ public class UserOrderAdapter extends RecyclerView.Adapter<UserOrderAdapter.Orde
         holder.tvTotal.setText(com.example.saive.utils.PriceFormatter.formatPrice(order.getTotalAmount()));
         
         // Set action button text based on status
-        String status = order.getStatus() != null ? order.getStatus().toUpperCase(java.util.Locale.ROOT) : "PENDING";
-        if (status.equals("COMPLETED") || status.equals("DELIVERED")) {
+        String status = order.getStatus() != null ? order.getStatus().toLowerCase(java.util.Locale.ROOT) : "pending";
+        if (status.equals("completed") || status.equals("delivered")) {
             holder.btnAction.setText(R.string.btn_leave_review);
-        } else if (status.equals("CANCELLED")) {
+        } else if (status.equals("cancelled")) {
             holder.btnAction.setText(R.string.btn_reorder);
         } else {
             holder.btnAction.setText(R.string.btn_track_order);

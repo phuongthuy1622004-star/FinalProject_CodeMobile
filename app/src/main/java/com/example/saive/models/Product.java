@@ -2,6 +2,7 @@ package com.example.saive.models;
 
 import com.google.gson.annotations.SerializedName;
 import java.io.Serializable;
+import java.util.List;
 
 public class Product implements Serializable {
     private String name;
@@ -20,6 +21,20 @@ public class Product implements Serializable {
     private String description;
     private long timestamp;
     private boolean isFeatured;
+    /** tag_type_group từ Firebase: top, bottom, dress, outerwear, shoes, bag, accessory */
+    private String tagTypeGroup;
+
+    /** tag_style từ Firebase: casual, formal, streetwear, minimalist, bohemian, ... */
+    @SerializedName(value = "tagStyle", alternate = {"tag_style"})
+    private String tagStyle;
+
+    /** tag_color từ Firebase: danh sách màu sắc */
+    @SerializedName(value = "tagColor", alternate = {"tag_color"})
+    private List<String> tagColor;
+
+    /** tag_type từ Firebase: chi tiết loại sản phẩm */
+    @SerializedName(value = "tagType", alternate = {"tag_type"})
+    private String tagType;
 
     private int quantity = 1;
     private String selectedSize;
@@ -73,6 +88,18 @@ public class Product implements Serializable {
 
     public String getCategory() { return category; }
     public void setCategory(String category) { this.category = category; }
+    public String getTagTypeGroup() { return tagTypeGroup; }
+    public void setTagTypeGroup(String tagTypeGroup) { this.tagTypeGroup = tagTypeGroup; }
+
+    public String getTagStyle() { return tagStyle; }
+    public void setTagStyle(String tagStyle) { this.tagStyle = tagStyle; }
+
+    public List<String> getTagColor() { return tagColor; }
+    public void setTagColor(List<String> tagColor) { this.tagColor = tagColor; }
+
+    public String getTagType() { return tagType; }
+    public void setTagType(String tagType) { this.tagType = tagType; }
+
     public String getDescription() { return description; }
     public void setDescription(String description) { this.description = description; }
     public long getTimestamp() { return timestamp; }

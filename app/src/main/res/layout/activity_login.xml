@@ -155,60 +155,60 @@
     </androidx.constraintlayout.widget.ConstraintLayout>
 
     <LinearLayout
-                tools:ignore="UseCompoundDrawables"
-                android:baselineAligned="false"
         android:id="@+id/socialLayout"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginBottom="@dimen/spacing_large"
+        android:layout_marginBottom="24dp"
         android:orientation="horizontal"
+        android:gravity="center"
         app:layout_constraintBottom_toTopOf="@id/tvSignUpLink"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent">
 
         <ImageView
             android:id="@+id/ivFbIcon"
-            android:layout_width="@dimen/icon_size_large"
-            android:layout_height="@dimen/icon_size_large"
-            android:layout_marginEnd="@dimen/screen_padding"
-            android:padding="0dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_marginEnd="16dp"
             android:background="@drawable/bg_circle_trans"
-            android:src="@drawable/fbicon"
-            android:contentDescription="@null"/>
+            android:contentDescription="@null"
+            android:padding="8dp"
+            android:src="@drawable/fbicon" />
 
         <ImageView
             android:id="@+id/ivGgIcon"
-            android:layout_width="@dimen/icon_size_large"
-            android:layout_height="@dimen/icon_size_large"
-            android:padding="@dimen/small_padding"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
             android:background="@drawable/bg_circle_trans"
-            android:src="@drawable/ggicon"
-            android:contentDescription="@null"/>
-
+            android:contentDescription="@null"
+            android:padding="8dp"
+            android:src="@drawable/ggicon" />
     </LinearLayout>
 
     <TextView
         android:id="@+id/tvSignUpLink"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginBottom="@dimen/spacing_medium"
+        android:layout_marginBottom="24dp"
         android:text="@string/auth_no_account"
         android:textColor="@color/white"
         android:textSize="@dimen/text_size_13"
-        app:layout_constraintBottom_toTopOf="@id/tvContinueAsGuest"
+        app:layout_constraintBottom_toTopOf="@id/btnContinueAsGuest"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent" />
 
     <TextView
-        android:id="@+id/tvContinueAsGuest"
+        android:id="@+id/btnContinueAsGuest"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginBottom="@dimen/spacing_xlarge"
+        android:layout_marginBottom="32dp"
         android:text="@string/btn_continue_as_guest"
         android:textColor="@color/white"
         android:textSize="@dimen/text_size_13"
         android:textStyle="bold"
-        android:visibility="gone"
+        android:background="?attr/selectableItemBackground"
+        android:padding="8dp"
+        android:visibility="visible"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent" />

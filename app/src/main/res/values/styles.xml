@@ -11,6 +11,12 @@
         <item name="android:fontFamily">sans-serif-light</item>
     </style>
 
+    <style name="TextAppearance.Saive.Body" parent="TextAppearance.MaterialComponents.Body1">
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:textSize">@dimen/text_size_body</item>
+        <item name="android:textColor">@color/colorNoirBlack</item>
+    </style>
+
     <!-- Font Serif cho Header (Sử dụng serif làm fallback, hãy thêm Bodoni Moda vào res/font) -->
     <style name="TextAppearance.Saive.Header" parent="TextAppearance.MaterialComponents.Headline3">
         <item name="android:fontFamily">serif</item>
@@ -133,6 +139,11 @@
         <item name="android:textStyle">bold</item>
         <item name="android:cursorVisible">false</item>
         <item name="android:hint">@string/otp_hint</item>
+    </style>
+
+    <style name="RatingBar" parent="Theme.AppCompat">
+        <item name="colorControlNormal">@color/colorSand</item>
+        <item name="colorControlActivated">@color/colorMaroon</item>
     </style>
 
 </resources>

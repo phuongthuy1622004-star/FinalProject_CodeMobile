@@ -160,7 +160,7 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="6dp"
                             android:fontFamily="sans-serif-light"
-                            android:text="hello@saive.vn"
+                            android:text="@string/contact_email"
                             android:textColor="@color/colorContactCardContent"
                             android:textSize="11sp"
                             android:gravity="center" />
@@ -212,7 +212,7 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="6dp"
                             android:fontFamily="sans-serif-light"
-                            android:text="+84 901 234 567"
+                            android:text="@string/contact_phone"
                             android:textColor="@color/colorContactCardContent"
                             android:textSize="11sp"
                             android:gravity="center" />
@@ -264,7 +264,7 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="6dp"
                             android:fontFamily="sans-serif-light"
-                            android:text="@saive.vn"
+                            android:text="@string/contact_instagram"
                             android:textColor="@color/colorContactCardContent"
                             android:textSize="11sp"
                             android:gravity="center" />
@@ -343,7 +343,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="56dp"
                     android:background="@android:color/transparent"
-                    android:hint="hello@email.com"
+                    android:hint="@string/contact_hint_email"
                     android:paddingHorizontal="16dp"
                     android:textSize="14sp"
                     android:textColor="@color/colorNoirBlack"

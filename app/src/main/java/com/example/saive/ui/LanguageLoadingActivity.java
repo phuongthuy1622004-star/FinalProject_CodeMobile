@@ -9,6 +9,7 @@ import android.view.WindowManager;
 import android.widget.TextView;
 import androidx.core.content.ContextCompat;
 import com.example.saive.R;
+import com.example.saive.admin.ui.MainActivity;
 import com.example.saive.base.BaseActivity;
 
 public class LanguageLoadingActivity extends BaseActivity {
@@ -32,9 +33,9 @@ public class LanguageLoadingActivity extends BaseActivity {
             boolean isAdmin = getIntent().getBooleanExtra("is_admin", false);
             Intent intent;
             if (isAdmin) {
-                intent = new Intent(LanguageLoadingActivity.this, AdminActivity.class);
+                intent = new Intent(LanguageLoadingActivity.this, com.example.saive.admin.ui.MainActivity.class);
             } else {
-                intent = new Intent(LanguageLoadingActivity.this, MainActivity.class);
+                intent = new Intent(LanguageLoadingActivity.this, com.example.saive.ui.MainActivity.class);
             }
             intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
             startActivity(intent);

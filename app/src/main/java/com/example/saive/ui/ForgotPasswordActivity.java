@@ -38,18 +38,18 @@ public class ForgotPasswordActivity extends BaseActivity {
                     ? etEmail.getText().toString().trim() : "";
 
             if (TextUtils.isEmpty(email)) {
-                tilEmail.setError("Email is required");
+                tilEmail.setError(getString(R.string.login_error_email_req));
                 return;
             }
             if (!Patterns.EMAIL_ADDRESS.matcher(email).matches()) {
-                tilEmail.setError("Please enter a valid email");
+                tilEmail.setError(getString(R.string.login_error_email_invalid));
                 return;
             }
             tilEmail.setError(null);
 
             // Sinh OTP giả lập (demo — không có backend)
             String otp = String.valueOf((int)(Math.random() * 900000) + 100000);
-            showCustomToast("Your OTP: " + otp);
+            showCustomToast(getString(R.string.toast_new_otp, otp));
 
             Intent intent = new Intent(ForgotPasswordActivity.this, OTPVerifyActivity.class);
             intent.putExtra("email", email);

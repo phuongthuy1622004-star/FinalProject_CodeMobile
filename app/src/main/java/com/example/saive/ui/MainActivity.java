@@ -51,13 +51,7 @@ import com.example.saive.models.EditorialCard;
 import com.example.saive.models.Product;
 import com.example.saive.base.BaseActivity;
 import com.example.saive.utils.CartManager;
-
 import com.example.saive.utils.FavoriteManager;
-import com.example.saive.network.RetrofitClient;
-import com.example.saive.network.dto.ProductListResponse;
-import retrofit2.Call;
-import retrofit2.Callback;
-import retrofit2.Response;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -185,28 +179,7 @@ public class MainActivity extends BaseActivity {
                         ? androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_YES
                         : androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_NO);
 
-        SplashScreen splashScreen = SplashScreen.installSplashScreen(this);
         super.onCreate(savedInstanceState);
-
-        // Thêm hiệu ứng mượt mà khi tắt Splash Screen
-        splashScreen.setOnExitAnimationListener(splashScreenView -> {
-            final ObjectAnimator fadeOut = ObjectAnimator.ofFloat(
-                    splashScreenView.getView(),
-                    View.ALPHA,
-                    1f,
-                    0f);
-            fadeOut.setInterpolator(new AnticipateInterpolator());
-            fadeOut.setDuration(500L);
-
-            fadeOut.addListener(new android.animation.AnimatorListenerAdapter() {
-                @Override
-                public void onAnimationEnd(android.animation.Animator animation) {
-                    splashScreenView.remove();
-                }
-            });
-
-            fadeOut.start();
-        });
 
         EdgeToEdge.enable(this);
         setContentView(R.layout.activity_main);
@@ -772,25 +745,11 @@ public class MainActivity extends BaseActivity {
         fullWardrobeList = new ArrayList<>();
         wardrobeProductList = new ArrayList<>();
 
-        // ── Data mặc định (local) — hiện ngay khi mở app ────────────────
-        // Casual
-        fullWardrobeList.add(new Product("Classic Cotton T-Shirt", "350.000 ₫", R.drawable.tshirt1, "casual"));
-        fullWardrobeList.add(new Product("Oversized Tee", "450.000 ₫", R.drawable.tshirt2, "casual"));
-        // Streetwear
-        fullWardrobeList.add(new Product("Graphic Art Shirt", "550.000 ₫", R.drawable.tshirt3, "streetwear"));
-        fullWardrobeList.add(new Product("Archive Parka", "2.100.000 ₫", R.drawable.jacket2, "streetwear"));
-        // Hobo
-        fullWardrobeList.add(new Product("Structured Wool Coat", "1.200.000 ₫", R.drawable.jacket1, "hobo"));
-        fullWardrobeList.add(new Product("Minimalist Bomber", "1.500.000 ₫", R.drawable.jacket3, "hobo"));
-        // Minimal
-        fullWardrobeList.add(new Product("Straight Fit Jeans", "850.000 ₫", R.drawable.pant1, "minimal"));
-        fullWardrobeList.add(new Product("Raw Denim Trousers", "1.100.000 ₫", R.drawable.pant2, "minimal"));
-        fullWardrobeList.add(new Product("Slim Tailored Pants", "950.000 ₫", R.drawable.pant3, "minimal"));
-        // Phụ kiện
-        fullWardrobeList.add(new Product("Signature Aviators", "450.000 ₫", R.drawable.sunglass1, "accessories"));
-        fullWardrobeList.add(new Product("Modern Square Frames", "400.000 ₫", R.drawable.sunglass2, "accessories"));
-        // Giày
-        fullWardrobeList.add(new Product("Vintage Round Glasses", "500.000 ₫", R.drawable.sunglass3, "shoes"));
+        // Load cached products from DataManager (previously fetched from Firebase)
+        List<Product> cached = DataManager.getInstance(this).getProducts();
+        if (cached != null && !cached.isEmpty()) {
+            fullWardrobeList.addAll(cached);
+        }
 
         wardrobeProductList.addAll(fullWardrobeList);
         wardrobeAdapter = new ProductGridAdapter(wardrobeProductList);
@@ -798,166 +757,155 @@ public class MainActivity extends BaseActivity {
         rvWardrobe.setAdapter(wardrobeAdapter);
     }
 
+    /** Helper tạo product local và set luôn tagTypeGroup */
+    private Product makeLocalProduct(String name, String price, int resId, String tagTypeGroup) {
+        Product p = new Product(name, price, resId, tagTypeGroup);
+        p.setTagTypeGroup(tagTypeGroup);
+        return p;
+    }
+
     /**
-     * Fetch sản phẩm từ MongoDB server (GET /products).
-     * Nếu thành công → override danh sách local bằng data từ server.
-     * Nếu thất bại → giữ nguyên data local (graceful fallback).
+     * Fetch sản phẩm từ Firebase Realtime Database.
      */
     @android.annotation.SuppressLint("NotifyDataSetChanged")
     private void loadProductsFromServer() {
         try {
-            // Bước 1: Fetch categories để build map categoryId → categoryName
-            RetrofitClient.getInstance().getApiService()
-                    .getCategories()
-                    .enqueue(new Callback<com.example.saive.network.dto.CategoryListResponse>() {
+            com.google.firebase.database.DatabaseReference dbRef = 
+                com.example.saive.admin.connectors.FirebaseConnector.getDatabase().getReference();
+
+            // Fetch categories first
+            dbRef.child("Categories").addListenerForSingleValueEvent(new com.google.firebase.database.ValueEventListener() {
+                @Override
+                public void onDataChange(@androidx.annotation.NonNull com.google.firebase.database.DataSnapshot catSnapshot) {
+                    java.util.Map<String, String> categoryMap = new java.util.HashMap<>();
+                    for (com.google.firebase.database.DataSnapshot child : catSnapshot.getChildren()) {
+                        String id = child.child("CategoryId").getValue(String.class);
+                        String name = child.child("CategoryName").getValue(String.class);
+                        if (id != null && name != null) {
+                            categoryMap.put(id, name);
+                        }
+                    }
+
+                    // Then fetch products
+                    dbRef.child("Products").addListenerForSingleValueEvent(new com.google.firebase.database.ValueEventListener() {
                         @Override
-                        public void onResponse(Call<com.example.saive.network.dto.CategoryListResponse> call,
-                                Response<com.example.saive.network.dto.CategoryListResponse> response) {
-                            try {
-                                java.util.Map<String, String> categoryMap = new java.util.HashMap<>();
-                                if (response.isSuccessful() && response.body() != null
-                                        && response.body().getData() != null) {
-                                    for (com.example.saive.network.dto.CategoryListResponse.MongoCategory cat : response.body()
-                                            .getData()) {
-                                        if (cat.getCategoryId() != null && cat.getCategoryName() != null) {
-                                            categoryMap.put(cat.getCategoryId(), cat.getNormalizedName());
-                                        }
+                        public void onDataChange(@androidx.annotation.NonNull com.google.firebase.database.DataSnapshot prodSnapshot) {
+                            java.util.List<Product> mapped = new ArrayList<>();
+                            for (com.google.firebase.database.DataSnapshot child : prodSnapshot.getChildren()) {
+                                Boolean isActive = child.child("IsActive").getValue(Boolean.class);
+                                if (isActive != null && !isActive) continue;
+
+                                String prodName = child.child("ProductName").getValue(String.class);
+                                Object priceObj = child.child("Price").getValue();
+                                String desc = child.child("Description").getValue(String.class);
+                                String catId = child.child("CategoryId").getValue(String.class);
+
+                                // Đọc tag_type_group từ Firebase — đây là trường chính cho filter
+                                String tagTypeGroup = child.child("tag_type_group").getValue(String.class);
+                                if (tagTypeGroup == null)
+                                    tagTypeGroup = child.child("TagTypeGroup").getValue(String.class);
+                                if (tagTypeGroup != null) tagTypeGroup = tagTypeGroup.trim().toLowerCase();
+
+                                // Đọc tag_style — dùng để matching phong cách
+                                String tagStyle = child.child("tag_style").getValue(String.class);
+                                if (tagStyle != null) tagStyle = tagStyle.trim().toLowerCase();
+
+                                // Đọc tag_type — chi tiết loại sản phẩm
+                                String tagType = child.child("tag_type").getValue(String.class);
+                                if (tagType != null) tagType = tagType.trim().toLowerCase();
+
+                                // Đọc tag_color — danh sách màu sắc
+                                java.util.List<String> tagColorList = new java.util.ArrayList<>();
+                                com.google.firebase.database.DataSnapshot tagColorSnap = child.child("tag_color");
+                                if (tagColorSnap.exists()) {
+                                    for (com.google.firebase.database.DataSnapshot colorChild : tagColorSnap.getChildren()) {
+                                        String c = colorChild.getValue(String.class);
+                                        if (c != null) tagColorList.add(c.trim().toLowerCase());
                                     }
                                 }
-                                // Bước 2: Fetch products với categoryMap đã có
-                                fetchProductsWithCategoryMap(categoryMap);
-                            } catch (Exception e) {
-                                android.util.Log.e("MainActivity", "Error in categories onResponse", e);
-                                fetchProductsWithCategoryMap(new java.util.HashMap<>());
+
+                                String firstImg = "";
+                                com.google.firebase.database.DataSnapshot images = child.child("Images");
+                                if (images.exists() && images.getChildrenCount() > 0) {
+                                    firstImg = images.getChildren().iterator().next().getValue(String.class);
+                                }
+                                Boolean isFeatured = child.child("IsFeatured").getValue(Boolean.class);
+
+                                String catKey = categoryMap.get(catId);
+                                if (catKey == null) catKey = tagTypeGroup != null ? tagTypeGroup : "other";
+
+                                String priceStr = "0";
+                                if (priceObj instanceof Number) {
+                                    priceStr = com.example.saive.utils.PriceFormatter.formatPrice(((Number) priceObj).doubleValue());
+                                } else if (priceObj instanceof String) {
+                                    priceStr = (String) priceObj;
+                                }
+
+                                Product p = new Product(prodName, priceStr, R.drawable.tshirt1, catKey);
+                                p.setProductId(child.getKey());
+                                p.setImageUrl(firstImg);
+                                p.setDescription(desc != null ? desc : "");
+                                p.setFeatured(isFeatured != null && isFeatured);
+                                // Lưu tất cả tags vào product — dùng cho recommendation
+                                p.setTagTypeGroup(tagTypeGroup);
+                                p.setTagStyle(tagStyle);
+                                p.setTagType(tagType);
+                                if (!tagColorList.isEmpty()) p.setTagColor(tagColorList);
+                                mapped.add(p);
+                            }
+
+                            if (!mapped.isEmpty()) {
+                                fullWardrobeList.clear();
+                                fullWardrobeList.addAll(mapped);
+                                wardrobeProductList.clear();
+                                wardrobeProductList.addAll(mapped);
+                                if (wardrobeAdapter != null) wardrobeAdapter.notifyDataSetChanged();
+
+                                // Update ViewPager products dynamically
+                                productList.clear();
+                                for (Product p : mapped) {
+                                    if (p.isFeatured()) {
+                                        productList.add(p);
+                                    }
+                                }
+                                if (productList.isEmpty()) {
+                                    for (int i = 0; i < Math.min(5, mapped.size()); i++) {
+                                        productList.add(mapped.get(i));
+                                    }
+                                }
+                                if (viewPager != null && viewPager.getAdapter() != null) {
+                                    viewPager.getAdapter().notifyDataSetChanged();
+                                }
+                                
+                                // Áp dụng lại filter
+                                if (!currentCategory.equals(getString(R.string.cat_all))) {
+                                    filterWardrobe(currentCategory);
+                                }
+                                
+                                DataManager.getInstance(MainActivity.this).saveProducts(mapped);
+                                generateFlashSaleFromWardrobe();
+                                if (rvFlashSale != null && rvFlashSale.getAdapter() != null) {
+                                    flashProductList.clear();
+                                    flashProductList.addAll(DataManager.getInstance(MainActivity.this).getFlashSaleProducts());
+                                    rvFlashSale.getAdapter().notifyDataSetChanged();
+                                }
                             }
                         }
 
                         @Override
-                        public void onFailure(Call<com.example.saive.network.dto.CategoryListResponse> call, Throwable t) {
-                            android.util.Log.w("MainActivity",
-                                    "getCategories failed, fetching products without map: " + t.getMessage());
-                            // Fallback: fetch products mà không có category map
-                            fetchProductsWithCategoryMap(new java.util.HashMap<>());
+                        public void onCancelled(@androidx.annotation.NonNull com.google.firebase.database.DatabaseError error) {
+                            android.util.Log.e("MainActivity", "Firebase Products Cancelled", error.toException());
                         }
                     });
+                }
+
+                @Override
+                public void onCancelled(@androidx.annotation.NonNull com.google.firebase.database.DatabaseError error) {
+                    android.util.Log.e("MainActivity", "Firebase Categories Cancelled", error.toException());
+                }
+            });
         } catch (Exception e) {
             android.util.Log.e("MainActivity", "Error starting loadProductsFromServer", e);
-        }
-    }
-
-    /**
-     * Fetch sản phẩm từ server, dùng categoryMap để resolve CategoryId → tên hiển
-     * thị.
-     * Nếu server đã trả về CategoryName trong product, dùng luôn
-     * (getCategoryKey()).
-     */
-    @android.annotation.SuppressLint("NotifyDataSetChanged")
-    private void fetchProductsWithCategoryMap(java.util.Map<String, String> categoryMap) {
-        try {
-            RetrofitClient.getInstance().getApiService()
-                    .getProducts()
-                    .enqueue(new Callback<ProductListResponse>() {
-                        @Override
-                        public void onResponse(Call<ProductListResponse> call,
-                                Response<ProductListResponse> response) {
-                            try {
-                                if (!response.isSuccessful() || response.body() == null)
-                                    return;
-
-                                java.util.List<ProductListResponse.MongoProduct> serverList = response.body().getData();
-                                if (serverList == null || serverList.isEmpty())
-                                    return;
-
-                                // Map MongoProduct → Product
-                                java.util.List<Product> mapped = new ArrayList<>();
-                                for (ProductListResponse.MongoProduct mp : serverList) {
-                                    if (!mp.isActive())
-                                        continue; // Bỏ qua sản phẩm không kích hoạt
-
-                                    // Resolve category: ưu tiên CategoryName từ product,
-                                    // fallback map categoryId→name từ /categories, fallback getCategoryKey()
-                                    String catKey = mp.getCategoryKey(); // dùng CategoryName nếu có
-                                    if (mp.getCategoryName() == null || mp.getCategoryName().isEmpty()) {
-                                        // CategoryName chưa có → thử lookup từ map
-                                        String mappedName = categoryMap.get(mp.getCategoryId());
-                                        if (mappedName != null && !mappedName.isEmpty()) {
-                                            catKey = mappedName;
-                                        } else {
-                                            String cid = mp.getCategoryId();
-                                            if ("C001".equals(cid) || "C002".equals(cid))
-                                                catKey = "Hobo";
-                                            else if ("C003".equals(cid) || "C004".equals(cid))
-                                                catKey = "Streetwear";
-                                            else if ("C005".equals(cid) || "C006".equals(cid))
-                                                catKey = "Casual";
-                                            else if ("C007".equals(cid) || "C008".equals(cid))
-                                                catKey = "Minimal";
-                                            else if ("C009".equals(cid))
-                                                catKey = "Shoes";
-                                            else if ("C010".equals(cid) || "C011".equals(cid) || "C012".equals(cid)
-                                                    || "C013".equals(cid))
-                                                catKey = "Accessories";
-                                        }
-                                    }
-
-                                    Product p = new Product(
-                                            mp.getProductName(),
-                                            mp.getFormattedPrice(),
-                                            mp.getFormattedOriginalPrice(),
-                                            0, // imageResId = 0 (sẽ dùng imageUrl)
-                                            catKey,
-                                            mp.getDescription() != null ? mp.getDescription() : "");
-                                    p.setImageUrl(mp.getFirstImageUrl()); // URL ảnh từ server
-                                    p.setProductId(mp.getProductId());
-                                    p.setFeatured(mp.isFeatured()); // Nhận trạng thái Nổi bật từ Admin
-                                    mapped.add(p);
-                                }
-
-                                if (mapped.isEmpty())
-                                    return;
-
-                                // Cập nhật danh sách trên UI thread
-                                runOnUiThread(() -> {
-                                    try {
-                                        fullWardrobeList.clear();
-                                        fullWardrobeList.addAll(mapped);
-                                        wardrobeProductList.clear();
-                                        wardrobeProductList.addAll(mapped);
-                                        if (wardrobeAdapter != null) {
-                                            wardrobeAdapter.notifyDataSetChanged();
-                                        }
-                                        // Áp dụng lại filter hiện tại nếu đang lọc theo category
-                                        if (!currentCategory.equals(getString(R.string.cat_all))) {
-                                            filterWardrobe(currentCategory);
-                                        }
-                                        // Lưu vào local cache
-                                        DataManager.getInstance(MainActivity.this).saveProducts(mapped);
-                                        
-                                        // CẬP NHẬT: Regenerate Flash Sale sau khi có data từ server để đồng bộ isFeatured
-                                        generateFlashSaleFromWardrobe();
-                                        if (rvFlashSale != null && rvFlashSale.getAdapter() != null) {
-                                            flashProductList.clear();
-                                            flashProductList.addAll(DataManager.getInstance(MainActivity.this).getFlashSaleProducts());
-                                            rvFlashSale.getAdapter().notifyDataSetChanged();
-                                        }
-                                    } catch (Exception e) {
-                                        android.util.Log.e("MainActivity", "Error updating UI with products", e);
-                                    }
-                                });
-                            } catch (Exception e) {
-                                android.util.Log.e("MainActivity", "Error in products onResponse", e);
-                            }
-                        }
-
-                        @Override
-                        public void onFailure(Call<ProductListResponse> call, Throwable t) {
-                            // Không làm gì — giữ nguyên data local
-                            android.util.Log.w("MainActivity",
-                                    "loadProductsFromServer failed (using local data): " + t.getMessage());
-                        }
-                    });
-        } catch (Exception e) {
-            android.util.Log.e("MainActivity", "Error starting fetchProductsWithCategoryMap", e);
         }
     }
 
@@ -1044,13 +992,15 @@ public class MainActivity extends BaseActivity {
 
         currentCategory = getString(R.string.cat_all);
         categoryList = new ArrayList<>();
-        categoryList.add(new Category(getString(R.string.cat_all), R.drawable.ic_all));
-        categoryList.add(new Category(getString(R.string.cat_casual), R.drawable.ic_jacket));
-        categoryList.add(new Category(getString(R.string.cat_streetwear), R.drawable.ic_hanger));
-        categoryList.add(new Category(getString(R.string.cat_hobo), R.drawable.ic_wardrobe));
-        categoryList.add(new Category(getString(R.string.cat_minimal), R.drawable.ic_wardrobe_thin));
-        categoryList.add(new Category(getString(R.string.cat_accessories), R.drawable.ic_coupon));
-        categoryList.add(new Category(getString(R.string.cat_shoes), R.drawable.ic_check_circle));
+        // All + 7 tag_type_group của Firebase
+        categoryList.add(new Category(getString(R.string.cat_all),       R.drawable.ic_all));
+        categoryList.add(new Category(getString(R.string.cat_top),       R.drawable.ic_cat_top));
+        categoryList.add(new Category(getString(R.string.cat_bottom),    R.drawable.ic_cat_bottom));
+        categoryList.add(new Category(getString(R.string.cat_dress),     R.drawable.ic_cat_dress));
+        categoryList.add(new Category(getString(R.string.cat_outerwear), R.drawable.ic_cat_outerwear));
+        categoryList.add(new Category(getString(R.string.cat_shoes),     R.drawable.ic_cat_shoes));
+        categoryList.add(new Category(getString(R.string.cat_bag),       R.drawable.ic_cat_bag));
+        categoryList.add(new Category(getString(R.string.cat_accessory), R.drawable.ic_cat_accessory));
 
         wardrobeCategoryAdapter = new CategoryAdapter(categoryList, category -> {
             filterWardrobe(category.getName());
@@ -1059,42 +1009,38 @@ public class MainActivity extends BaseActivity {
         rvCategories.setAdapter(wardrobeCategoryAdapter);
     }
 
-    private String getCategoryIdFromName(String categoryName) {
-        if (categoryName.equals(getString(R.string.cat_casual)))
-            return "casual";
-        if (categoryName.equals(getString(R.string.cat_streetwear)))
-            return "streetwear";
-        if (categoryName.equals(getString(R.string.cat_hobo)))
-            return "hobo";
-        if (categoryName.equals(getString(R.string.cat_minimal)))
-            return "minimal";
-        if (categoryName.equals(getString(R.string.cat_accessories)))
-            return "accessories";
-        if (categoryName.equals(getString(R.string.cat_shoes)))
-            return "shoes";
+    /**
+     * Map từ tên hiển thị → tag_type_group key (lowercase).
+     * Ví dụ: "Top" → "top", "Outerwear" → "outerwear"
+     */
+    private String getTagGroupFromCategoryName(String categoryName) {
+        if (categoryName.equals(getString(R.string.cat_top)))       return "top";
+        if (categoryName.equals(getString(R.string.cat_bottom)))    return "bottom";
+        if (categoryName.equals(getString(R.string.cat_dress)))     return "dress";
+        if (categoryName.equals(getString(R.string.cat_outerwear))) return "outerwear";
+        if (categoryName.equals(getString(R.string.cat_shoes)))     return "shoes";
+        if (categoryName.equals(getString(R.string.cat_bag)))       return "bag";
+        if (categoryName.equals(getString(R.string.cat_accessory))) return "accessory";
         return categoryName.toLowerCase();
     }
 
+    /**
+     * Kiểm tra sản phẩm có thuộc category đang chọn không.
+     * Ưu tiên so sánh theo tagTypeGroup (từ Firebase tag_type_group),
+     * fallback về category field nếu chưa có tagTypeGroup.
+     */
     private boolean matchesCategory(Product p, String uiCategoryName) {
-        if (p.getCategory() == null)
-            return false;
-        String cat = p.getCategory().toLowerCase();
+        String targetGroup = getTagGroupFromCategoryName(uiCategoryName);
 
-        if (uiCategoryName.equals(getString(R.string.cat_casual))) {
-            return cat.contains("casual") || cat.equals("c005") || cat.equals("c006");
-        } else if (uiCategoryName.equals(getString(R.string.cat_streetwear))) {
-            return cat.contains("streetwear") || cat.equals("c003") || cat.equals("c004");
-        } else if (uiCategoryName.equals(getString(R.string.cat_hobo))) {
-            return cat.contains("hobo") || cat.equals("c001") || cat.equals("c002");
-        } else if (uiCategoryName.equals(getString(R.string.cat_minimal))) {
-            return cat.contains("minimal") || cat.equals("c007") || cat.equals("c008");
-        } else if (uiCategoryName.equals(getString(R.string.cat_accessories))) {
-            return cat.contains("phụ kiện") || cat.contains("accessories") || cat.equals("c010") || cat.equals("c011")
-                    || cat.equals("c012") || cat.equals("c013");
-        } else if (uiCategoryName.equals(getString(R.string.cat_shoes))) {
-            return cat.contains("giày") || cat.contains("shoes") || cat.equals("c009");
+        // Ưu tiên so sánh theo tag_type_group
+        if (p.getTagTypeGroup() != null && !p.getTagTypeGroup().isEmpty()) {
+            return p.getTagTypeGroup().equalsIgnoreCase(targetGroup);
         }
-        return cat.contains(uiCategoryName.toLowerCase());
+
+        // Fallback: so sánh theo category field (legacy data)
+        if (p.getCategory() == null) return false;
+        String cat = p.getCategory().toLowerCase();
+        return cat.contains(targetGroup);
     }
 
     private void filterWardrobe(String categoryName) {
@@ -1279,17 +1225,28 @@ public class MainActivity extends BaseActivity {
     protected void onResume() {
         super.onResume();
 
-        // Block check
-        SharedPreferences prefs = getSharedPreferences("user_prefs", MODE_PRIVATE);
-        String userEmail = prefs.getString("saved_email", "");
-        if (!userEmail.isEmpty() && DataManager.getInstance(this).isUserBlocked(userEmail)) {
-            prefs.edit().putBoolean("is_logged_in", false).apply();
-            Intent intent = new Intent(this, LoginActivity.class);
-            intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
-            startActivity(intent);
-            Toast.makeText(this, getString(R.string.main_error_acc_blocked), Toast.LENGTH_SHORT).show();
-            finish();
-            return;
+        // Load session & Block check — dùng Firebase Auth session, không dùng SharedPreferences
+        com.example.saive.utils.UserSession userSession = com.example.saive.utils.UserSession.getInstance();
+        if (userSession.isLoggedIn()) {
+            if (!userSession.isCacheReady()) {
+                userSession.loadUserFromDatabase(userSession.getEmail(), new com.example.saive.utils.UserSession.OnUserLoadedCallback() {
+                    @Override
+                    public void onSuccess() {
+                        updateCartBadge();
+                    }
+
+                    @Override
+                    public void onError(String message) {
+                        if ("Blocked".equals(message)) {
+                            Intent intent = new Intent(MainActivity.this, LoginActivity.class);
+                            intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+                            startActivity(intent);
+                            Toast.makeText(MainActivity.this, getString(R.string.main_error_acc_blocked), Toast.LENGTH_SHORT).show();
+                            finish();
+                        }
+                    }
+                });
+            }
         }
 
         if (bannerRunnable != null) {
@@ -1350,14 +1307,19 @@ public class MainActivity extends BaseActivity {
         tvHomeSecond = findViewById(R.id.tvHomeSecond);
 
         productList = new ArrayList<>();
-        // Organized Home Products
-        productList
-                .add(new Product("Structured Wool Coat", "$450.00", R.drawable.jacket1, getString(R.string.cat_jacket)));
-        productList.add(new Product("Linen Overshirt", "$180.00", R.drawable.tshirt1, getString(R.string.cat_tshirt)));
-        productList.add(new Product("Tailored Trousers", "$220.00", R.drawable.pant1, getString(R.string.cat_jeans)));
-        productList
-                .add(new Product("Modern Aviators", "$210.00", R.drawable.sunglass1, getString(R.string.cat_sunglasses)));
-        productList.add(new Product("Archive Jacket", "$520.00", R.drawable.jacket2, getString(R.string.cat_jacket)));
+        List<Product> cachedProd = DataManager.getInstance(this).getProducts();
+        if (cachedProd != null && !cachedProd.isEmpty()) {
+            for (Product p : cachedProd) {
+                if (p.isFeatured()) {
+                    productList.add(p);
+                }
+            }
+            if (productList.isEmpty()) {
+                for (int i = 0; i < Math.min(5, cachedProd.size()); i++) {
+                    productList.add(cachedProd.get(i));
+                }
+            }
+        }
     }
 
     private void setupViewPager() {

@@ -28,6 +28,8 @@ public class MyOrdersActivity extends BaseActivity {
     private UserOrderAdapter adapter;
     private final android.os.Handler tabHandler = new android.os.Handler(android.os.Looper.getMainLooper());
     private Runnable filterRunnable;
+    private com.google.firebase.database.ValueEventListener ordersListener;
+    private com.google.firebase.database.Query currentQuery;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -111,135 +113,151 @@ public class MyOrdersActivity extends BaseActivity {
     @Override
     protected void onResume() {
         super.onResume();
-        loadOrders();
+        startListeningOrders();
     }
 
-    private void loadOrders() {
+    @Override
+    protected void onPause() {
+        super.onPause();
+        stopListeningOrders();
+    }
+
+    private void startListeningOrders() {
+        if (ordersListener != null && currentQuery != null) {
+            currentQuery.removeEventListener(ordersListener);
+        }
+
         if (swipeRefresh != null && !swipeRefresh.isRefreshing()) {
             progressBar.setVisibility(View.VISIBLE);
         }
-        try {
-            SharedPreferences userPrefs = getSharedPreferences("user_prefs", MODE_PRIVATE);
-            String userId = userPrefs.getString("user_id", "");
 
-            // 1. Load from cache (RAM/Disk)
-            allOrders = DataManager.getInstance(this).getOrders(userId);
-            
-            if (!allOrders.isEmpty()) {
-                progressBar.setVisibility(View.GONE);
-                filterOrders(tabLayout.getSelectedTabPosition());
-            }
+        String userIdRaw = com.example.saive.utils.UserSession.getInstance().getUserId();
+        if (userIdRaw == null) userIdRaw = "";
+        final String userId = userIdRaw;
 
-            retrofit2.Call<com.example.saive.network.dto.OrderListResponse> apiCall;
-            if (!userId.isEmpty()) {
-                // Gọi API filter theo userId
-                apiCall = com.example.saive.network.RetrofitClient.getInstance()
-                        .getApiService().getOrdersByUser(userId);
+        com.google.firebase.database.DatabaseReference ordersRef = 
+            com.example.saive.admin.connectors.FirebaseConnector.getDatabase().getReference("Orders");
+        
+        if (!userId.isEmpty()) {
+            currentQuery = ordersRef.orderByChild("UserId").equalTo(userId);
+        } else {
+            // Thử tìm theo email
+            String userEmail = com.example.saive.utils.UserSession.getInstance().getEmail();
+            if (userEmail != null && !userEmail.isEmpty()) {
+                currentQuery = ordersRef.orderByChild("Email").equalTo(userEmail);
             } else {
-                // Fallback: lấy tất cả nếu không có userId
-                apiCall = com.example.saive.network.RetrofitClient.getInstance()
-                        .getApiService().getOrders();
+                currentQuery = ordersRef;
             }
+        }
 
-            apiCall.enqueue(new retrofit2.Callback<com.example.saive.network.dto.OrderListResponse>() {
-                @Override
-                public void onResponse(retrofit2.Call<com.example.saive.network.dto.OrderListResponse> call,
-                                       retrofit2.Response<com.example.saive.network.dto.OrderListResponse> response) {
-                    progressBar.setVisibility(View.GONE);
-                    if (swipeRefresh != null) swipeRefresh.setRefreshing(false);
-                    try {
-                        if (response.isSuccessful() && response.body() != null
-                                && response.body().getData() != null) {
-                            
-                            // Merge API results with existing local orders
-                            List<com.example.saive.network.dto.OrderListResponse.MongoOrder> data = response.body().getData();
-                            List<AdminOrder> remoteOrders = new ArrayList<>();
-                            
-                            for (com.example.saive.network.dto.OrderListResponse.MongoOrder mo : data) {
-                                AdminOrder order = new AdminOrder(
-                                        mo.getOrderId(), mo.getFullName(), "",
-                                        String.valueOf(mo.getTotalAmount()),
-                                        AdminOrder.normalizeStatus(mo.getStatus()),
-                                        mo.getCreatedAt()
-                                );
-                                StringBuilder summary = new StringBuilder();
-                                List<OrderItem> items = new ArrayList<>();
-                                if (mo.getItems() != null) {
-                                    for (int i = 0; i < mo.getItems().size(); i++) {
-                                        com.example.saive.network.dto.OrderListResponse.MongoOrderItem mItem
-                                                = mo.getItems().get(i);
-                                        summary.append(mItem.getQuantity()).append("x ")
-                                               .append(mItem.getProductName());
-                                        if (i < mo.getItems().size() - 1) summary.append(", ");
-                                        items.add(new OrderItem(mItem.getProductName(), "M", "Default",
-                                                mItem.getQuantity(),
-                                                String.valueOf(mItem.getPrice()),
-                                                R.drawable.tshirt1,
-                                                mItem.getImageUrl()));
-                                    }
-                                }
-                                order.setItemsSummary(summary.toString());
-                                order.setItems(items);
-                                if (!items.isEmpty()) {
-                                    order.setImageUrl(items.get(0).getImageUrl());
-                                }
-                                order.setShippingAddress(mo.getShippingAddress());
-                                order.setPaymentMethod(mo.getPaymentMethod());
-                                remoteOrders.add(order);
-                            }
-
-                            // Logic đồng bộ triệt để: Lấy dữ liệu từ server làm gốc để giải quyết lỗi Empty State khi cache còn dư.
-                            // Giữ lại các đơn hàng chưa được đồng bộ (ID tạm thời bắt đầu bằng #SA-)
-                            List<AdminOrder> localOnlyOrders = allOrders.stream()
-                                    .filter(o -> o.getOrderId() != null && o.getOrderId().startsWith("#SA-"))
-                                    .collect(Collectors.toList());
-
-                            allOrders.clear();
-                            allOrders.addAll(remoteOrders);
-                            
-                            // Thêm lại các đơn hàng local chưa sync nếu chúng chưa xuất hiện trong danh sách từ server
-                            for (AdminOrder local : localOnlyOrders) {
-                                boolean isNowRemote = remoteOrders.stream()
-                                        .anyMatch(r -> r.getItemsSummary().equals(local.getItemsSummary()) 
-                                                && Math.abs(Double.parseDouble(r.getTotalAmount().replaceAll("[^\\d.]", "")) 
-                                                   - Double.parseDouble(local.getTotalAmount().replaceAll("[^\\d.]", ""))) < 0.01);
-                                if (!isNowRemote) {
-                                    allOrders.add(local);
-                                }
-                            }
-
-                            // Sắp xếp lại danh sách: Local orders lên đầu, sau đó theo ID server (giảm dần)
-                            allOrders.sort((o1, o2) -> {
-                                if (o1.getOrderId().startsWith("#SA-") && !o2.getOrderId().startsWith("#SA-")) return -1;
-                                if (!o1.getOrderId().startsWith("#SA-") && o2.getOrderId().startsWith("#SA-")) return 1;
-                                return o2.getOrderId().compareTo(o1.getOrderId());
-                            });
-
-                            DataManager.getInstance(MyOrdersActivity.this).saveOrders(allOrders, userId);
-                            filterOrders(tabLayout.getSelectedTabPosition());
-                        } else {
-                            android.util.Log.w("MyOrdersActivity", "API unsuccessful: " + response.code());
-                            loadLocalOrdersFallback(userId);
-                        }
-                    } catch (Exception e) {
-                        android.util.Log.e("MyOrdersActivity", "Error parsing response", e);
-                        loadLocalOrdersFallback(userId);
+        ordersListener = new com.google.firebase.database.ValueEventListener() {
+            @Override
+            public void onDataChange(@androidx.annotation.NonNull com.google.firebase.database.DataSnapshot snapshot) {
+                progressBar.setVisibility(View.GONE);
+                if (swipeRefresh != null) swipeRefresh.setRefreshing(false);
+                
+                List<AdminOrder> remoteOrders = new ArrayList<>();
+                for (com.google.firebase.database.DataSnapshot child : snapshot.getChildren()) {
+                    AdminOrder order = parseOrder(child);
+                    if (order != null) {
+                        remoteOrders.add(order);
                     }
                 }
 
-                @Override
-                public void onFailure(retrofit2.Call<com.example.saive.network.dto.OrderListResponse> call,
-                                      Throwable t) {
-                    progressBar.setVisibility(View.GONE);
-                    if (swipeRefresh != null) swipeRefresh.setRefreshing(false);
-                    android.util.Log.e("MyOrdersActivity", "Network failure", t);
-                    loadLocalOrdersFallback(userId);
-                }
-            });
-        } catch (Exception e) {
-            android.util.Log.e("MyOrdersActivity", "Error in loadOrders", e);
-            android.widget.Toast.makeText(this, "Load Error: " + e.getMessage(), android.widget.Toast.LENGTH_SHORT).show();
+                allOrders.clear();
+                allOrders.addAll(remoteOrders);
+                
+                allOrders.sort((o1, o2) -> {
+                    String c1 = o1.getTimeAgo() != null ? o1.getTimeAgo() : "";
+                    String c2 = o2.getTimeAgo() != null ? o2.getTimeAgo() : "";
+                    return c2.compareTo(c1);
+                });
+
+                DataManager.getInstance(MyOrdersActivity.this).saveOrders(allOrders, userId);
+                filterOrders(tabLayout.getSelectedTabPosition());
+            }
+
+            @Override
+            public void onCancelled(@androidx.annotation.NonNull com.google.firebase.database.DatabaseError error) {
+                progressBar.setVisibility(View.GONE);
+                if (swipeRefresh != null) swipeRefresh.setRefreshing(false);
+                loadLocalOrdersFallback(userId);
+            }
+        };
+
+        currentQuery.addValueEventListener(ordersListener);
+    }
+
+    private void stopListeningOrders() {
+        if (ordersListener != null && currentQuery != null) {
+            currentQuery.removeEventListener(ordersListener);
+            ordersListener = null;
         }
+    }
+
+    private AdminOrder parseOrder(com.google.firebase.database.DataSnapshot child) {
+        try {
+            String orderId = child.child("OrderId").getValue(String.class);
+            if (orderId == null) orderId = child.getKey();
+            
+            String fullName = child.child("FullName").getValue(String.class);
+            Object totalAmountObj = child.child("TotalAmount").getValue();
+            String status = child.child("Status").getValue(String.class);
+            String createdAt = child.child("CreatedAt").getValue(String.class);
+            String paymentMethod = child.child("PaymentMethod").getValue(String.class);
+            String shippingAddress = child.child("ShippingAddress").getValue(String.class);
+
+            String totalAmount = "0";
+            if (totalAmountObj instanceof Number) {
+                totalAmount = String.valueOf(((Number) totalAmountObj).doubleValue());
+            } else if (totalAmountObj instanceof String) {
+                totalAmount = (String) totalAmountObj;
+            }
+
+            AdminOrder order = new AdminOrder(
+                    orderId, fullName, "",
+                    totalAmount,
+                    AdminOrder.normalizeStatus(status),
+                    createdAt
+            );
+            order.setPaymentMethod(paymentMethod);
+            order.setShippingAddress(shippingAddress);
+
+            List<OrderItem> items = new ArrayList<>();
+            StringBuilder summary = new StringBuilder();
+            com.google.firebase.database.DataSnapshot itemsSnapshot = child.child("Items");
+            if (itemsSnapshot.exists()) {
+                int i = 0;
+                long totalItemsCount = itemsSnapshot.getChildrenCount();
+                for (com.google.firebase.database.DataSnapshot itemChild : itemsSnapshot.getChildren()) {
+                    String prodName = itemChild.child("ProductName").getValue(String.class);
+                    Integer qty = itemChild.child("Quantity").getValue(Integer.class);
+                    if (qty == null) qty = 1;
+                    String size = itemChild.child("Size").getValue(String.class);
+                    Object priceObj = itemChild.child("Price").getValue();
+                    String img = itemChild.child("Image").getValue(String.class);
+
+                    summary.append(qty).append("x ").append(prodName);
+                    if (i < totalItemsCount - 1) summary.append(", ");
+                    
+                    items.add(new OrderItem(prodName, size != null ? size : "M", "Default", qty, String.valueOf(priceObj), R.drawable.tshirt1, img));
+                    i++;
+                }
+            }
+            order.setItems(items);
+            order.setItemsSummary(summary.toString());
+            if (!items.isEmpty()) {
+                order.setImageUrl(items.get(0).getImageUrl());
+            }
+            return order;
+        } catch (Exception e) {
+            android.util.Log.e("MyOrdersActivity", "Error parsing order: " + child.getKey(), e);
+            return null;
+        }
+    }
+
+    private void loadOrders() {
+        startListeningOrders();
     }
 
     private void loadLocalOrdersFallback(String userId) {

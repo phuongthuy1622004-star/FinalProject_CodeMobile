@@ -57,12 +57,10 @@ public class ProfileActivity extends BaseActivity {
         if (ivAvatar == null)
             return;
 
-        String avatarUriString = getSharedPreferences(USER_PREFS, MODE_PRIVATE)
-                .getString("avatar_uri", "");
-
-        if (!avatarUriString.isEmpty()) {
+        String avatarUrl = com.example.saive.utils.UserSession.getInstance().getAvatarUrl();
+        if (avatarUrl != null && !avatarUrl.isEmpty()) {
             try {
-                com.example.saive.utils.ImageUtils.setSafeImage(ivAvatar, android.net.Uri.parse(avatarUriString));
+                com.example.saive.utils.ImageUtils.setSafeImage(ivAvatar, android.net.Uri.parse(avatarUrl));
             } catch (Exception ignored) {
                 com.example.saive.utils.ImageUtils.setSafeImage(ivAvatar, R.drawable.model1);
             }
@@ -72,29 +70,36 @@ public class ProfileActivity extends BaseActivity {
     }
 
     private void updateAuthUI() {
-        SharedPreferences prefs = getSharedPreferences(USER_PREFS, MODE_PRIVATE);
-        boolean isLoggedIn = prefs.getBoolean("is_logged_in", false);
+        com.example.saive.utils.UserSession session = com.example.saive.utils.UserSession.getInstance();
+        boolean isLoggedIn = session.isLoggedIn();
 
         if (btnLogoutNew != null) {
-            if (isLoggedIn) {
-                btnLogoutNew.setText(R.string.menu_logout);
-            } else {
-                btnLogoutNew.setText(R.string.menu_login);
-            }
+            btnLogoutNew.setText(isLoggedIn ? R.string.menu_logout : R.string.menu_login);
         }
 
-        // Cập nhật tên người dùng nếu đã đăng nhập
+        // Cập nhật tên người dùng
         TextView tvUserName = findViewById(R.id.tvUserName);
         if (tvUserName != null) {
             if (isLoggedIn) {
-                String savedName = prefs.getString("user_name", "");
-                if (!savedName.isEmpty()) {
-                    tvUserName.setText(savedName);
-                } else {
-                    tvUserName.setText(R.string.profile_user_name);
+                // Lấy tên từ session (in-memory cache từ Firebase DB)
+                String name = session.getDisplayName();
+                if (name == null || name.isEmpty()) {
+                    // Fallback: dùng phần trước @ của email
+                    String em = session.getEmail();
+                    name = (em != null && em.contains("@")) ? em.split("@")[0] : getString(R.string.profile_user_name);
                 }
+                tvUserName.setText(name);
+                tvUserName.setTextColor(androidx.core.content.ContextCompat.getColor(this, R.color.colorNoirBlack));
+                tvUserName.setOnClickListener(null);
             } else {
-                tvUserName.setText(R.string.profile_user_name);
+                tvUserName.setText(R.string.msg_guest_profile_prompt);
+                tvUserName.setTextColor(androidx.core.content.ContextCompat.getColor(this, R.color.colorMaroon));
+                tvUserName.setOnClickListener(v -> {
+                    Intent intent = new Intent(ProfileActivity.this, LoginActivity.class);
+                    intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+                    startActivity(intent);
+                    finish();
+                });
             }
         }
 
@@ -332,10 +337,9 @@ public class ProfileActivity extends BaseActivity {
         if (btnLogoutNew != null) {
             btnLogoutNew.setOnClickListener(v -> {
                 v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
-                SharedPreferences prefs = getSharedPreferences(USER_PREFS, MODE_PRIVATE);
-                boolean isLoggedIn = prefs.getBoolean("is_logged_in", false);
+                com.example.saive.utils.UserSession session = com.example.saive.utils.UserSession.getInstance();
 
-                if (isLoggedIn) {
+                if (session.isLoggedIn()) {
                     DialogUtils.showCustomAlertDialog(
                             this,
                             getString(R.string.logout_title),
@@ -343,21 +347,11 @@ public class ProfileActivity extends BaseActivity {
                             getString(R.string.yes),
                             getString(R.string.no),
                             () -> {
-                                SharedPreferences.Editor editor = prefs.edit();
-                                editor.putBoolean("is_logged_in", false);
-                                editor.remove("user_id");
-                                editor.remove("user_email");
-                                editor.remove("user_name");
-                                editor.remove("user_role");
-                                editor.remove("user_avatar");
-                                editor.remove("user_phone");
-                                editor.apply();
-
-                                // Xóa cache trong DataManager để không hiển thị đơn hàng cũ
+                                // Đăng xuất Firebase Auth + xóa cache in-memory
+                                session.logout();
                                 DataManager.getInstance(this).clearCache();
-
                                 showCustomToast(getString(R.string.toast_logged_out));
-                                updateAuthUI(); // tên đổi thành "Guest", nút đổi thành LOGIN
+                                updateAuthUI();
                             });
                 } else {
                     Intent intent = new Intent(ProfileActivity.this, LoginActivity.class);
@@ -476,14 +470,10 @@ public class ProfileActivity extends BaseActivity {
         if (btnChangePassword != null) {
             btnChangePassword.setOnClickListener(v -> {
                 v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
-                SharedPreferences prefs = getSharedPreferences(USER_PREFS, MODE_PRIVATE);
-                boolean isLoggedIn = prefs.getBoolean("is_logged_in", false);
-                if (isLoggedIn) {
-                    Intent intent = new Intent(ProfileActivity.this, ChangePasswordActivity.class);
-                    startActivity(intent);
+                if (com.example.saive.utils.UserSession.getInstance().isLoggedIn()) {
+                    startActivity(new Intent(ProfileActivity.this, ChangePasswordActivity.class));
                 } else {
-                    Intent intent = new Intent(ProfileActivity.this, LoginActivity.class);
-                    startActivity(intent);
+                    startActivity(new Intent(ProfileActivity.this, LoginActivity.class));
                 }
             });
         }

@@ -6,7 +6,6 @@ import android.widget.ImageView;
 import com.bumptech.glide.Glide;
 import com.bumptech.glide.load.engine.DiskCacheStrategy;
 import com.example.saive.R;
-import com.example.saive.network.ApiConstants;
 
 public class ImageUtils {
 
@@ -58,23 +57,10 @@ public class ImageUtils {
             return;
         }
 
-        // Format URL if it's a relative path from server
-        String finalUrl = imageUrl;
-        if (!imageUrl.startsWith("http") && !imageUrl.startsWith("res://")) {
-            String baseUrl = ApiConstants.BASE_URL;
-            if (baseUrl.endsWith("/") && imageUrl.startsWith("/")) {
-                finalUrl = baseUrl + imageUrl.substring(1);
-            } else if (!baseUrl.endsWith("/") && !imageUrl.startsWith("/")) {
-                finalUrl = baseUrl + "/" + imageUrl;
-            } else {
-                finalUrl = baseUrl + imageUrl;
-            }
-        }
-
         // Handle res:// scheme
-        if (finalUrl.startsWith("res://")) {
+        if (imageUrl.startsWith("res://")) {
             try {
-                String resName = finalUrl.replace("res://", "");
+                String resName = imageUrl.replace("res://", "");
                 int resId = 0;
                 if (resName.contains("mipmap/")) {
                     resId = context.getResources().getIdentifier(
@@ -91,7 +77,7 @@ public class ImageUtils {
         }
 
         Glide.with(context)
-                .load(finalUrl)
+                .load(imageUrl)
                 .placeholder(R.drawable.model1)
                 .error(safeFallback)
                 .diskCacheStrategy(DiskCacheStrategy.ALL)

@@ -83,27 +83,27 @@ public class AdminOrder implements java.io.Serializable {
     public void setProductImageResId(int productImageResId) { this.productImageResId = productImageResId; }
 
     public static String normalizeStatus(String serverStatus) {
-        if (serverStatus == null) return "PENDING";
+        if (serverStatus == null) return "pending";
         String status = serverStatus.toLowerCase(java.util.Locale.ROOT).trim();
         switch(status) {
             case "pending": 
-                return "PENDING";
+                return "pending";
             case "confirmed": 
             case "in progress": 
             case "processing":
-                return "IN PROGRESS";
+                return "confirmed";
             case "shipping": 
             case "shipped": 
-                return "SHIPPED";
+                return "shipping";
             case "delivered": 
             case "completed": 
             case "finished":
-                return "COMPLETED";
+                return "delivered";
             case "cancelled": 
             case "canceled":
-                return "CANCELLED";
+                return "cancelled";
             default: 
-                return serverStatus.toUpperCase(java.util.Locale.ROOT);
+                return status;
         }
     }
 }

@@ -134,43 +134,19 @@
             android:exported="false"
             android:theme="@style/Theme.Saive" />
         <activity
-            android:name=".ui.AdminActivity"
+            android:name=".admin.ui.login.LoginActivity"
             android:exported="false"
             android:theme="@style/Theme.Saive" />
         <activity
-            android:name=".ui.InventoryManagementActivity"
-            android:exported="false"
-            android:theme="@style/Theme.Saive" />
-        <activity
-            android:name=".ui.FlashSaleManagementActivity"
-            android:exported="false"
-            android:theme="@style/Theme.Saive" />
-        <activity
-            android:name=".ui.OrderManagementActivity"
-            android:exported="false"
-            android:theme="@style/Theme.Saive" />
-        <activity
-            android:name=".ui.UserManagementActivity"
-            android:exported="false"
-            android:theme="@style/Theme.Saive" />
-        <activity
-            android:name=".ui.MarketingManagementActivity"
-            android:exported="false"
-            android:theme="@style/Theme.Saive" />
-        <activity
-            android:name=".ui.ReviewManagementActivity"
-            android:exported="false"
-            android:theme="@style/Theme.Saive" />
-        <activity
-            android:name=".ui.AdminLoginActivity"
-            android:exported="false"
-            android:theme="@style/Theme.Saive" />
-        <activity
-            android:name=".ui.NotificationManagementActivity"
+            android:name=".admin.ui.MainActivity"
             android:exported="false"
             android:theme="@style/Theme.Saive" />
         <activity
             android:name=".ui.LeaveReviewActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Saive" />
+        <activity
+            android:name=".ui.RecommendationActivity"
             android:exported="false"
             android:theme="@style/Theme.Saive" />
     </application>

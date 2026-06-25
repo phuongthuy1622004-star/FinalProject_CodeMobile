@@ -25,8 +25,13 @@ import com.google.gson.Gson;
 import com.google.gson.reflect.TypeToken;
 
 import java.lang.reflect.Type;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Date;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 
 @android.annotation.SuppressLint("SetTextI18n")
 public class CheckoutActivity extends BaseActivity {
@@ -67,8 +72,7 @@ public class CheckoutActivity extends BaseActivity {
         super.onCreate(savedInstanceState);
 
         updateStatusBar();
-        SharedPreferences prefs = getSharedPreferences("user_prefs", MODE_PRIVATE);
-        if (!prefs.getBoolean("is_logged_in", false)) {
+        if (!com.example.saive.utils.UserSession.getInstance().isLoggedIn()) {
             Intent loginIntent = new Intent(this, LoginActivity.class);
             loginIntent.putExtra("return_result", true);
             loginLauncher.launch(loginIntent);
@@ -139,8 +143,7 @@ public class CheckoutActivity extends BaseActivity {
     }
 
     private void checkExistingAddress() {
-        SharedPreferences prefs = getSharedPreferences("user_prefs", MODE_PRIVATE);
-        boolean isLoggedIn = prefs.getBoolean("is_logged_in", false);
+        boolean isLoggedIn = com.example.saive.utils.UserSession.getInstance().isLoggedIn();
 
         if (isLoggedIn && !addressList.isEmpty()) {
             selectedAddress = addressList.get(0);
@@ -250,7 +253,7 @@ public class CheckoutActivity extends BaseActivity {
             @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
                 String val = s != null ? s.toString().replaceAll(" ", "") : "";
                 if (val.isEmpty()) {
-                    sheetBinding.cardPreview.tvCardNumber.setText("**** **** **** ****");
+                    sheetBinding.cardPreview.tvCardNumber.setText(R.string.card_preview_number);
                 } else {
                     StringBuilder formatted = new StringBuilder();
                     for (int i = 0; i < val.length(); i++) {
@@ -728,6 +731,15 @@ public class CheckoutActivity extends BaseActivity {
     }
 
     private void processOrder() {
+        if (!com.example.saive.utils.UserSession.getInstance().isLoggedIn()) {
+            ToastUtils.showCustomToast(this, getString(R.string.msg_guest_checkout_prompt));
+            Intent intent = new Intent(this, LoginActivity.class);
+            intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+            startActivity(intent);
+            finish();
+            return;
+        }
+
         if (!binding.rbCod.isChecked() && !binding.rbBank.isChecked() && !binding.rbMomo.isChecked() && 
             !binding.rbZaloPay.isChecked() && !binding.rbDefaultCard.isChecked()) {
             ToastUtils.showCustomToast(this, getString(R.string.checkout_error_payment));
@@ -779,54 +791,50 @@ public class CheckoutActivity extends BaseActivity {
         );
         newOrder.setItems(orderItems);
 
-        SharedPreferences prefs = getSharedPreferences("user_prefs", MODE_PRIVATE);
-        String userId = prefs.getString("user_id", "");
+        String userId = com.example.saive.utils.UserSession.getInstance().getUserId();
+        if (userId == null) userId = "";
         com.example.saive.utils.DataManager.getInstance(this).addOrder(newOrder, userId);
 
-        // API Call
-        List<com.example.saive.network.dto.CreateOrderRequest.OrderItemDto> apiItems = new ArrayList<>();
-        for (com.example.saive.models.Product p : cartItems) {
-            String cleanPrice = p.getPrice().replaceAll("[^\\d]", "");
-            double price = 0;
-            if (!cleanPrice.isEmpty()) price = Double.parseDouble(cleanPrice);
-            apiItems.add(new com.example.saive.network.dto.CreateOrderRequest.OrderItemDto(p.getName(), p.getQuantity(), price));
+        // --- PREPARE DATA FOR FIREBASE & API ---
+        double subTotalNumeric = com.example.saive.utils.CartManager.getInstance(this).getTotalPrice();
+        double discountAmountNumeric = subTotalNumeric * discountRate;
+        double finalTotalNumericValue = subTotalNumeric - discountAmountNumeric;
+        String customerEmail = binding.etEmail.getText().toString().trim();
+        if (customerEmail.isEmpty() && selectedAddress != null) customerEmail = "customer@saive.vn"; // fallback
+        String customerPhone = selectedAddress != null ? selectedAddress.getPhoneNumber() : binding.etPhone.getText().toString().trim();
+
+        // --- WRITE TO FIREBASE REALTIME DATABASE ---
+        com.google.firebase.database.DatabaseReference firebaseRef = com.google.firebase.database.FirebaseDatabase.getInstance("https://saive-403f7-default-rtdb.asia-southeast1.firebasedatabase.app")
+                .getReference("Orders");
+        String firebaseOrderId = orderId.replace("#", ""); // Use as key
+        
+        Map<String, Object> firebaseOrder = new HashMap<>();
+        firebaseOrder.put("OrderId", orderId);
+        firebaseOrder.put("FullName", customerName);
+        firebaseOrder.put("Email", customerEmail.isEmpty() ? "customer@saive.vn" : customerEmail);
+        firebaseOrder.put("Phone", customerPhone);
+        firebaseOrder.put("ShippingAddress", shippingAddr);
+        firebaseOrder.put("PaymentMethod", paymentMethod);
+        firebaseOrder.put("TotalAmount", finalTotalNumericValue);
+        firebaseOrder.put("Status", "pending");
+        firebaseOrder.put("CreatedAt", new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US).format(new Date()));
+        firebaseOrder.put("UserId", userId);
+        
+        List<Map<String, Object>> firebaseItems = new ArrayList<>();
+        for (com.example.saive.models.OrderItem item : orderItems) {
+            Map<String, Object> itemMap = new HashMap<>();
+            itemMap.put("ProductName", item.getName());
+            itemMap.put("Quantity", item.getQuantity());
+            itemMap.put("Size", item.getSize());
+            String priceStr = item.getPrice() != null ? item.getPrice().replaceAll("[^\\d]", "") : "0";
+            itemMap.put("Price", priceStr.isEmpty() ? 0.0 : Double.parseDouble(priceStr));
+            itemMap.put("Image", item.getImageUrl());
+            firebaseItems.add(itemMap);
         }
-
-        double subTotal = com.example.saive.utils.CartManager.getInstance(this).getTotalPrice();
-        double discountAmount = subTotal * discountRate;
-        double finalTotalNumeric = subTotal - discountAmount;
-        String email = binding.etEmail.getText().toString();
-        if (email.isEmpty() && selectedAddress != null) email = "customer@saive.vn"; // fallback
-        String phone = selectedAddress != null ? selectedAddress.getPhoneNumber() : binding.etPhone.getText().toString();
-
-        com.example.saive.network.dto.CreateOrderRequest request = new com.example.saive.network.dto.CreateOrderRequest(
-                userId, customerName, phone, email, shippingAddr, paymentMethod, apiItems, finalTotalNumeric
-        );
-
-        com.example.saive.network.RetrofitClient.getInstance().getApiService().createOrder(request)
-                .enqueue(new retrofit2.Callback<com.example.saive.network.dto.CreateOrderResponse>() {
-                    @Override
-                    public void onResponse(retrofit2.Call<com.example.saive.network.dto.CreateOrderResponse> call,
-                                          retrofit2.Response<com.example.saive.network.dto.CreateOrderResponse> response) {
-                        if (response.isSuccessful() && response.body() != null) {
-                            String serverOrderId = response.body().getOrderId();
-                            if (serverOrderId != null && !serverOrderId.isEmpty()) {
-                                // Cập nhật local order với orderId thực từ server
-                                newOrder.setOrderId(serverOrderId);
-                                com.example.saive.utils.DataManager.getInstance(CheckoutActivity.this)
-                                        .updateOrderId(orderId, serverOrderId, userId);
-                                android.util.Log.i("Checkout", "Order created on server: " + serverOrderId);
-                            }
-                        } else {
-                            android.util.Log.w("Checkout", "createOrder response not successful: " + response.code());
-                        }
-                    }
-
-                    @Override
-                    public void onFailure(retrofit2.Call<com.example.saive.network.dto.CreateOrderResponse> call, Throwable t) {
-                        android.util.Log.w("Checkout", "createOrder API failed (order saved locally): " + t.getMessage());
-                    }
-                });
+        firebaseOrder.put("Items", firebaseItems);
+        
+        firebaseRef.child(firebaseOrderId).setValue(firebaseOrder);
+        // -------------------------------------------
 
         cartManager.clearCart();
 

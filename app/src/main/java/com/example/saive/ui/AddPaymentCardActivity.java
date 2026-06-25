@@ -50,7 +50,7 @@ public class AddPaymentCardActivity extends BaseActivity {
             public void onTextChanged(CharSequence s, int start, int before, int count) {
                 String val = s.toString().replaceAll(" ", "");
                 if (val.isEmpty()) {
-                    tvPreviewNumber.setText("**** **** **** ****");
+                    tvPreviewNumber.setText(R.string.card_preview_number);
                 } else {
                     StringBuilder formatted = new StringBuilder();
                     for (int i = 0; i < val.length(); i++) {

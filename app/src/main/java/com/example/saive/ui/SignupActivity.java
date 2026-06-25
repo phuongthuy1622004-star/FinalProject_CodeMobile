@@ -10,14 +10,7 @@ import android.view.View;
 import com.example.saive.R;
 import com.example.saive.base.BaseActivity;
 import com.example.saive.databinding.ActivitySignupBinding;
-import com.example.saive.network.RetrofitClient;
-import com.example.saive.network.dto.RegisterRequest;
-import com.example.saive.network.dto.RegisterResponse;
 import com.example.saive.utils.ImageUtils;
-
-import retrofit2.Call;
-import retrofit2.Callback;
-import retrofit2.Response;
 
 public class SignupActivity extends BaseActivity {
 
@@ -122,7 +115,7 @@ public class SignupActivity extends BaseActivity {
     }
 
     // ──────────────────────────────────────────────────────────────────
-    // ĐĂNG KÝ QUA MONGODB SERVER (Retrofit)
+    // ĐĂNG KÝ QUA FIREBASE AUTH + REALTIME DATABASE
     // ──────────────────────────────────────────────────────────────────
     private void performSignup() {
         String email    = binding.etEmail.getText().toString().trim();
@@ -132,50 +125,43 @@ public class SignupActivity extends BaseActivity {
 
         setLoading(true);
 
-        RegisterRequest request = new RegisterRequest(email, password, name, phone);
+        com.google.firebase.auth.FirebaseAuth mAuth = com.google.firebase.auth.FirebaseAuth.getInstance();
+        
+        mAuth.createUserWithEmailAndPassword(email, password)
+            .addOnCompleteListener(this, task -> {
+                if (task.isSuccessful()) {
+                    // Sign in success, update database with additional user info
+                    String userId = mAuth.getCurrentUser().getUid();
+                    
+                    com.google.firebase.database.DatabaseReference usersRef = 
+                        com.example.saive.admin.connectors.FirebaseConnector.getDatabase().getReference("Users");
 
-        RetrofitClient.getInstance().getApiService()
-                .register(request)
-                .enqueue(new Callback<RegisterResponse>() {
-                    @Override
-                    public void onResponse(Call<RegisterResponse> call, Response<RegisterResponse> response) {
+                    java.util.Map<String, Object> userMap = new java.util.HashMap<>();
+                    userMap.put("UserId", userId);
+                    userMap.put("Email", email);
+                    userMap.put("Password", password); // Still keeping for compatibility with existing logic if needed
+                    userMap.put("DisplayName", name);
+                    userMap.put("Phone", phone);
+                    userMap.put("Role", "user");
+                    userMap.put("IsActive", true);
+                    userMap.put("CreatedAt", new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", java.util.Locale.US).format(new java.util.Date()));
+
+                    usersRef.child(userId).setValue(userMap).addOnCompleteListener(dbTask -> {
                         setLoading(false);
-
-                        if (response.isSuccessful() && response.body() != null) {
-                            RegisterResponse body = response.body();
-                            if (body.isSuccess()) {
-                                // Lưu email để điền sẵn ở màn Login
-                                SharedPreferences prefs = getSharedPreferences("user_prefs", MODE_PRIVATE);
-                                prefs.edit()
-                                        .putString("saved_email", email)
-                                        .putBoolean("remember_me", false)
-                                        .apply();
-
-                                showCustomToast(getString(R.string.toast_signup_success));
-                                Intent intent = new Intent(SignupActivity.this, LoginActivity.class);
-                                intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
-                                startActivity(intent);
-                                finish();
-                            } else {
-                                String err = body.getError();
-                                showCustomToast(err != null ? err : "Đăng ký thất bại. Vui lòng thử lại.");
-                            }
+                        if (dbTask.isSuccessful()) {
+                            showCustomToast(getString(R.string.toast_signup_success));
+                            Intent intent = new Intent(SignupActivity.this, LoginActivity.class);
+                            intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+                            startActivity(intent);
+                            finish();
                         } else {
-                            int code = response.code();
-                            if (code == 409) {
-                                showCustomToast("Email này đã được đăng ký. Vui lòng dùng email khác.");
-                                binding.etEmail.setError("Email đã tồn tại");
-                            } else {
-                                showCustomToast("Lỗi server (" + code + "). Vui lòng thử lại.");
-                            }
+                            showCustomToast("Lưu thông tin thất bại: " + dbTask.getException().getMessage());
                         }
-                    }
-
-                    @Override
-                    public void onFailure(Call<RegisterResponse> call, Throwable t) {
-                        setLoading(false);
-                        showCustomToast("Không kết nối được server. Đảm bảo server đang chạy tại cổng 3003.");
-                    }
-                });
+                    });
+                } else {
+                    setLoading(false);
+                    showCustomToast("Đăng ký Auth thất bại: " + task.getException().getMessage());
+                }
+            });
     }
 }

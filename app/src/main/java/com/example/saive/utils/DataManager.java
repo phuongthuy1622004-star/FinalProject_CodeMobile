@@ -50,6 +50,7 @@ public class DataManager {
     public static synchronized DataManager getInstance(Context context) {
         if (instance == null) {
             instance = new DataManager(context);
+            instance.startListeningReviews();
         }
         return instance;
     }
@@ -201,9 +202,10 @@ public class DataManager {
     }
 
     public void setUserBlocked(String userEmail, boolean isBlocked) {
+        if (userEmail == null) return;
         List<User> users = getUsers();
         for (User user : users) {
-            if (user.getEmail().equals(userEmail)) {
+            if (user.getEmail() != null && user.getEmail().equalsIgnoreCase(userEmail)) {
                 user.setBlocked(isBlocked);
                 break;
             }
@@ -212,9 +214,10 @@ public class DataManager {
     }
     
     public boolean isUserBlocked(String email) {
+        if (email == null) return false;
         List<User> users = getUsers();
         for (User user : users) {
-            if (user.getEmail().equals(email)) {
+            if (user.getEmail() != null && user.getEmail().equalsIgnoreCase(email)) {
                 return user.isBlocked();
             }
         }
@@ -244,6 +247,47 @@ public class DataManager {
     }
 
     // --- Reviews ---
+    private com.google.firebase.database.ValueEventListener reviewsListener;
+
+    public void startListeningReviews() {
+        if (reviewsListener != null) return;
+
+        com.google.firebase.database.DatabaseReference ref = 
+            com.example.saive.admin.connectors.FirebaseConnector.getDatabase().getReference("Reviews");
+        
+        reviewsListener = new com.google.firebase.database.ValueEventListener() {
+            @Override
+            public void onDataChange(@androidx.annotation.NonNull com.google.firebase.database.DataSnapshot snapshot) {
+                List<Review> reviews = new ArrayList<>();
+                for (com.google.firebase.database.DataSnapshot child : snapshot.getChildren()) {
+                    try {
+                        Boolean isApproved = child.child("IsApproved").getValue(Boolean.class);
+                        // Chỉ lấy các review đã được duyệt hoặc do user chính mình tạo (nếu muốn)
+                        // Ở đây ta lấy tất cả rồi filter sau hoặc chỉ lấy approved
+                        if (isApproved != null && isApproved) {
+                            Review r = new Review(
+                                child.child("ProductName").getValue(String.class),
+                                child.child("UserName").getValue(String.class),
+                                child.child("Rating").getValue(Float.class),
+                                child.child("Comment").getValue(String.class),
+                                child.child("Date").getValue(String.class),
+                                null // images handled separately if needed
+                            );
+                            reviews.add(r);
+                        }
+                    } catch (Exception e) {
+                        e.printStackTrace();
+                    }
+                }
+                saveReviews(reviews);
+            }
+
+            @Override
+            public void onCancelled(@androidx.annotation.NonNull com.google.firebase.database.DatabaseError error) {}
+        };
+        ref.addValueEventListener(reviewsListener);
+    }
+
     public List<Review> getReviews() {
         if (cachedReviews != null) return new ArrayList<>(cachedReviews);
         
@@ -264,6 +308,52 @@ public class DataManager {
         List<Review> reviews = getReviews();
         reviews.add(0, review);
         saveReviews(reviews);
+    }
+
+    public boolean hasPurchasedProduct(String userId, String productName) {
+        if (userId == null || userId.isEmpty() || productName == null) return false;
+        List<AdminOrder> orders = getOrders(userId);
+        for (AdminOrder order : orders) {
+            String status = order.getStatus() != null ? order.getStatus().toUpperCase(java.util.Locale.ROOT) : "";
+            if (status.equals("COMPLETED") || status.equals("DELIVERED")) {
+                if (order.getItems() != null) {
+                    for (com.example.saive.models.OrderItem item : order.getItems()) {
+                        if (productName.equalsIgnoreCase(item.getName())) {
+                            return true;
+                        }
+                    }
+                } else if (productName.equalsIgnoreCase(order.getItemsSummary())) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    public void submitReviewToFirebase(Review review, Runnable onSuccess, Runnable onFailure) {
+        // Convert to AdminReview if needed, but since we use direct connector:
+        com.google.firebase.database.DatabaseReference ref = com.google.firebase.database.FirebaseDatabase.getInstance("https://saive-403f7-default-rtdb.asia-southeast1.firebasedatabase.app")
+                .getReference("Reviews");
+        
+        String reviewId = ref.push().getKey();
+        if (reviewId != null) {
+            java.util.Map<String, Object> reviewMap = new java.util.HashMap<>();
+            reviewMap.put("ProductName", review.getProductName());
+            reviewMap.put("UserName", review.getUserName());
+            reviewMap.put("Rating", review.getRating());
+            reviewMap.put("Comment", review.getComment());
+            reviewMap.put("Date", review.getDate());
+            reviewMap.put("IsApproved", false);
+            
+            ref.child(reviewId).setValue(reviewMap)
+                    .addOnSuccessListener(aVoid -> {
+                        addReview(review); // Add to local cache too
+                        if (onSuccess != null) onSuccess.run();
+                    })
+                    .addOnFailureListener(e -> {
+                        if (onFailure != null) onFailure.run();
+                    });
+        }
     }
 
     // --- Flash Sale ---

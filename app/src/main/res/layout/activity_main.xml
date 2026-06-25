@@ -857,67 +857,6 @@
                     app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
                     tools:listitem="@layout/item_category" />
 
-                <!-- ADVANCED FILTERS (Chips) -->
-                <HorizontalScrollView
-                    android:id="@+id/filterChipsScroll"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    android:scrollbars="none"
-                    android:clipToPadding="false"
-                    android:paddingHorizontal="@dimen/spacing_large">
-
-                    <com.google.android.material.chip.ChipGroup
-                        android:id="@+id/chipGroupFilters"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        app:singleLine="true"
-                        app:selectionRequired="false"
-                        app:chipSpacingHorizontal="8dp">
-
-                        <com.google.android.material.chip.Chip
-                            style="@style/Widget.MaterialComponents.Chip.Filter"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="@string/chip_linen"
-                            android:textColor="@color/colorNoirBlack"
-                            app:chipBackgroundColor="@color/colorCategoryBg"
-                            app:chipStrokeColor="@color/colorCategoryBorder"
-                            app:chipStrokeWidth="1dp" />
-
-                        <com.google.android.material.chip.Chip
-                            style="@style/Widget.MaterialComponents.Chip.Filter"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="@string/chip_silk"
-                            android:textColor="@color/colorNoirBlack"
-                            app:chipBackgroundColor="@color/colorCategoryBg"
-                            app:chipStrokeColor="@color/colorCategoryBorder"
-                            app:chipStrokeWidth="1dp" />
-
-                        <com.google.android.material.chip.Chip
-                            style="@style/Widget.MaterialComponents.Chip.Filter"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="@string/chip_noir"
-                            android:textColor="@color/colorNoirBlack"
-                            app:chipBackgroundColor="@color/colorCategoryBg"
-                            app:chipStrokeColor="@color/colorCategoryBorder"
-                            app:chipStrokeWidth="1dp" />
-
-                        <com.google.android.material.chip.Chip
-                            style="@style/Widget.MaterialComponents.Chip.Filter"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="@string/chip_ivory"
-                            android:textColor="@color/colorNoirBlack"
-                            app:chipBackgroundColor="@color/colorCategoryBg"
-                            app:chipStrokeColor="@color/colorCategoryBorder"
-                            app:chipStrokeWidth="1dp" />
-
-                    </com.google.android.material.chip.ChipGroup>
-                </HorizontalScrollView>
-
                 <FrameLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"

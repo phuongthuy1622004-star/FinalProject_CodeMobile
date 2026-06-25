@@ -54,7 +54,7 @@ public class ProductDetailActivity extends BaseActivity {
     private View btnCart;
     private LottieAnimationView lottieFavorite;
     private TextView tvProductName, tvPrice, tvOriginalPrice, tvDescription, tvWardrobeAction, btnWriteReview, btnSeeMore, tvCartBadge, tvQuantity, tvQuantityBottom, tvSizeStockStatus, tvColorStockStatus;
-    private View btnAddToWardrobe, sizeSelectionContainer, colorSelectionContainer, btnSizeGuide;
+    private View btnAddToWardrobe, sizeSelectionContainer, colorSelectionContainer, btnSizeGuide, btnRecommendation;
     private ImageButton btnDecrease, btnIncrease, btnDecreaseBottom, btnIncreaseBottom;
     private RecyclerView rvCompleteLook, rvReviews;
     private List<View> sizeViews, colorViews;
@@ -220,6 +220,7 @@ public class ProductDetailActivity extends BaseActivity {
 
         tvSizeStockStatus = findViewById(R.id.tvSizeStockStatus);
         tvColorStockStatus = findViewById(R.id.tvColorStockStatus);
+        btnRecommendation = findViewById(R.id.btnRecommendation);
     }
 
     private void setupData() {
@@ -271,6 +272,13 @@ public class ProductDetailActivity extends BaseActivity {
         }
         if (colorSelectionContainer != null) {
             colorSelectionContainer.setVisibility(isPerfume ? View.GONE : View.VISIBLE);
+        }
+
+        // Show "Shop The Look" button for all wearable product types
+        // Only hide for perfume/fragrance which can't form a visual outfit
+        boolean canRecommend = !isPerfume;
+        if (btnRecommendation != null) {
+            btnRecommendation.setVisibility(canRecommend ? View.VISIBLE : View.GONE);
         }
 
         // Check if already in wardrobe
@@ -333,6 +341,15 @@ public class ProductDetailActivity extends BaseActivity {
             if (currentProductName.equals(r.getProductName())) {
                 reviewList.add(r);
             }
+        }
+
+        // Kiểm tra xem user đã mua hàng chưa để hiện nút đánh giá
+        String userId = com.example.saive.utils.UserSession.getInstance().getUserId();
+        if (userId == null) userId = "";
+        if (DataManager.getInstance(this).hasPurchasedProduct(userId, currentProductName)) {
+            btnWriteReview.setVisibility(View.VISIBLE);
+        } else {
+            btnWriteReview.setVisibility(View.GONE);
         }
 
         // Nếu không có review nào, thêm dữ liệu mẫu (cho sản phẩm cụ thể này)
@@ -472,6 +489,15 @@ public class ProductDetailActivity extends BaseActivity {
             });
         }
 
+        if (btnRecommendation != null) {
+            btnRecommendation.setOnClickListener(v -> {
+                v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                Intent intent = new Intent(ProductDetailActivity.this, RecommendationActivity.class);
+                intent.putExtra("PRODUCT", currentProduct);
+                startActivity(intent);
+            });
+        }
+
         setupSelectionListeners(sizeViews, true);
         setupSelectionListeners(colorViews, false);
     }
@@ -497,22 +523,25 @@ public class ProductDetailActivity extends BaseActivity {
                 return;
             }
 
+            String reviewerName = com.example.saive.utils.UserSession.getInstance().getDisplayName();
+            if (reviewerName == null || reviewerName.isEmpty()) reviewerName = "User";
             Review newReview = new Review(
                 currentProduct.getName(),
-                "Me", // In real app, get user name
+                reviewerName,
                 rating,
                 reviewText,
                 new SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(new Date()),
                 null
             );
 
-            DataManager.getInstance(this).addReview(newReview);
-            reviewList.add(0, newReview);
-            reviewAdapter.notifyItemInserted(0);
-            rvReviews.scrollToPosition(0);
+            DataManager.getInstance(this).submitReviewToFirebase(newReview, () -> {
+                reviewList.add(0, newReview);
+                reviewAdapter.notifyItemInserted(0);
+                rvReviews.scrollToPosition(0);
+                ToastUtils.showCustomToast(this, getString(R.string.product_toast_review_success));
+            }, () -> ToastUtils.showCustomToast(this, "Failed to submit review"));
 
             bottomSheetDialog.dismiss();
-            ToastUtils.showCustomToast(this, getString(R.string.product_toast_review_success));
         });
 
         bottomSheetDialog.show();

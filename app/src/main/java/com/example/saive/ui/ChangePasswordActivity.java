@@ -1,24 +1,20 @@
 package com.example.saive.ui;
 
 import android.content.Intent;
-import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.text.TextUtils;
-import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.TextView;
-
-import androidx.activity.EdgeToEdge;
-import androidx.appcompat.app.AppCompatActivity;
-import androidx.core.graphics.Insets;
-import androidx.core.view.ViewCompat;
-import androidx.core.view.WindowInsetsCompat;
 
 import com.example.saive.R;
 import com.example.saive.base.BaseActivity;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.textfield.TextInputEditText;
 import com.google.android.material.textfield.TextInputLayout;
+import com.google.firebase.auth.AuthCredential;
+import com.google.firebase.auth.EmailAuthProvider;
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseUser;
 
 public class ChangePasswordActivity extends BaseActivity {
 
@@ -30,54 +26,34 @@ public class ChangePasswordActivity extends BaseActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_change_password);
 
-        // Bind views
-        tilCurrentPassword  = findViewById(R.id.tilCurrentPassword);
-        tilNewPassword      = findViewById(R.id.tilNewPassword);
-        tilConfirmPassword  = findViewById(R.id.tilConfirmPassword);
-        etCurrentPassword   = findViewById(R.id.etCurrentPassword);
-        etNewPassword       = findViewById(R.id.etNewPassword);
-        etConfirmPassword   = findViewById(R.id.etConfirmPassword);
+        tilCurrentPassword = findViewById(R.id.tilCurrentPassword);
+        tilNewPassword     = findViewById(R.id.tilNewPassword);
+        tilConfirmPassword = findViewById(R.id.tilConfirmPassword);
+        etCurrentPassword  = findViewById(R.id.etCurrentPassword);
+        etNewPassword      = findViewById(R.id.etNewPassword);
+        etConfirmPassword  = findViewById(R.id.etConfirmPassword);
 
-        ImageView btnBack           = findViewById(R.id.btnBack);
+        ImageView btnBack = findViewById(R.id.btnBack);
         MaterialButton btnChangePassword = findViewById(R.id.btnChangePassword);
-        TextView tvForgotPassword  = findViewById(R.id.tvForgotPassword);
+        TextView tvForgotPassword = findViewById(R.id.tvForgotPassword);
 
-        // Back
         btnBack.setOnClickListener(v -> finish());
-
-        // Forgot Password → navigate to ForgotPasswordActivity
         tvForgotPassword.setOnClickListener(v ->
                 startActivity(new Intent(this, ForgotPasswordActivity.class)));
 
-        // Change Password
         btnChangePassword.setOnClickListener(v -> {
-            // Clear errors
             tilCurrentPassword.setError(null);
             tilNewPassword.setError(null);
             tilConfirmPassword.setError(null);
 
-            String currentPass = etCurrentPassword.getText() != null
-                    ? etCurrentPassword.getText().toString().trim() : "";
-            String newPass = etNewPassword.getText() != null
-                    ? etNewPassword.getText().toString().trim() : "";
-            String confirmPass = etConfirmPassword.getText() != null
-                    ? etConfirmPassword.getText().toString().trim() : "";
+            String currentPass  = etCurrentPassword.getText() != null ? etCurrentPassword.getText().toString().trim() : "";
+            String newPass      = etNewPassword.getText()     != null ? etNewPassword.getText().toString().trim()     : "";
+            String confirmPass  = etConfirmPassword.getText() != null ? etConfirmPassword.getText().toString().trim()  : "";
 
-            // --- Validate current password ---
             if (TextUtils.isEmpty(currentPass)) {
                 tilCurrentPassword.setError(getString(R.string.error_current_password_required));
                 return;
             }
-
-            SharedPreferences prefs = getSharedPreferences("user_prefs", MODE_PRIVATE);
-            String savedPassword = prefs.getString("user_password", "");
-
-            if (!savedPassword.isEmpty() && !currentPass.equals(savedPassword)) {
-                tilCurrentPassword.setError(getString(R.string.error_current_password_incorrect));
-                return;
-            }
-
-            // --- Validate new password ---
             if (TextUtils.isEmpty(newPass)) {
                 tilNewPassword.setError(getString(R.string.error_new_password_required));
                 return;
@@ -90,8 +66,6 @@ public class ChangePasswordActivity extends BaseActivity {
                 tilNewPassword.setError(getString(R.string.error_new_password_same));
                 return;
             }
-
-            // --- Validate confirm password ---
             if (TextUtils.isEmpty(confirmPass)) {
                 tilConfirmPassword.setError(getString(R.string.error_confirm_password_required));
                 return;
@@ -101,11 +75,46 @@ public class ChangePasswordActivity extends BaseActivity {
                 return;
             }
 
-            // --- Save new password ---
-            prefs.edit().putString("user_password", newPass).apply();
+            // Đổi mật khẩu qua Firebase Auth (reauthenticate + updatePassword)
+            FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+            if (user == null || user.getEmail() == null) {
+                showCustomToast("Vui lòng đăng nhập lại để đổi mật khẩu.");
+                return;
+            }
 
-            showCustomToast(getString(R.string.toast_password_changed));
-            finish();
+            btnChangePassword.setEnabled(false);
+
+            // Xác thực lại bằng mật khẩu hiện tại
+            AuthCredential credential = EmailAuthProvider.getCredential(user.getEmail(), currentPass);
+            user.reauthenticate(credential)
+                    .addOnCompleteListener(reAuthTask -> {
+                        if (!reAuthTask.isSuccessful()) {
+                            btnChangePassword.setEnabled(true);
+                            tilCurrentPassword.setError(getString(R.string.error_current_password_incorrect));
+                            return;
+                        }
+
+                        // Cập nhật mật khẩu mới
+                        user.updatePassword(newPass)
+                                .addOnCompleteListener(updateTask -> {
+                                    btnChangePassword.setEnabled(true);
+                                    if (updateTask.isSuccessful()) {
+                                        // Cũng cập nhật password trong Firebase DB (để DB sync)
+                                        String userId = com.example.saive.utils.UserSession.getInstance().getUserId();
+                                        if (userId != null && !userId.isEmpty()) {
+                                            com.example.saive.admin.connectors.FirebaseConnector
+                                                    .getDatabase().getReference("Users")
+                                                    .child(userId).child("password").setValue(newPass);
+                                        }
+                                        showCustomToast(getString(R.string.toast_password_changed));
+                                        finish();
+                                    } else {
+                                        String msg = updateTask.getException() != null
+                                                ? updateTask.getException().getMessage() : "Lỗi không xác định";
+                                        showCustomToast("Đổi mật khẩu thất bại: " + msg);
+                                    }
+                                });
+                    });
         });
     }
 }

@@ -19,7 +19,6 @@ import com.example.saive.R;
 import com.example.saive.adapters.ProductGridAdapter;
 import com.example.saive.base.BaseActivity;
 import com.example.saive.models.Product;
-import com.example.saive.network.RetrofitClient;
 import com.example.saive.utils.ImageUtils;
 
 import java.util.ArrayList;
@@ -277,43 +276,50 @@ public class CollectionDetailActivity extends BaseActivity {
         // Map tên collection → categoryId trong DB
         String categoryId = mapCollectionToCategoryId(titleUpper);
 
-        RetrofitClient.getInstance().getApiService()
-                .getProductsByCategory(categoryId)
-                .enqueue(new retrofit2.Callback<com.example.saive.network.dto.ProductListResponse>() {
-                    @Override
-                    public void onResponse(
-                            retrofit2.Call<com.example.saive.network.dto.ProductListResponse> call,
-                            retrofit2.Response<com.example.saive.network.dto.ProductListResponse> response) {
+        com.google.firebase.database.DatabaseReference productsRef = 
+            com.example.saive.admin.connectors.FirebaseConnector.getDatabase().getReference("Products");
 
-                        if (response.isSuccessful() && response.body() != null) {
-                            java.util.List<com.example.saive.network.dto.ProductListResponse.MongoProduct> items =
-                                    response.body().getData();
-                            if (items != null && !items.isEmpty()) {
-                                productList.clear();
-                                for (com.example.saive.network.dto.ProductListResponse.MongoProduct item : items) {
-                                    productList.add(new Product(
-                                            item.getProductName(),
-                                            item.getFormattedPrice(),
-                                            R.drawable.model1,   // placeholder; adapter load URL nếu có
-                                            item.getCategoryKey()
-                                    ));
-                                }
-                                productAdapter.notifyDataSetChanged();
-                                return; // API thành công, không cần fallback
-                            }
+        productsRef.orderByChild("CategoryId").equalTo(categoryId).addListenerForSingleValueEvent(new com.google.firebase.database.ValueEventListener() {
+            @Override
+            public void onDataChange(@androidx.annotation.NonNull com.google.firebase.database.DataSnapshot snapshot) {
+                if (snapshot.exists()) {
+                    productList.clear();
+                    for (com.google.firebase.database.DataSnapshot child : snapshot.getChildren()) {
+                        Boolean isActive = child.child("IsActive").getValue(Boolean.class);
+                        if (isActive != null && !isActive) continue;
+
+                        String prodName = child.child("ProductName").getValue(String.class);
+                        Object priceObj = child.child("Price").getValue();
+                        String firstImg = "";
+                        com.google.firebase.database.DataSnapshot images = child.child("Images");
+                        if (images.exists() && images.getChildrenCount() > 0) {
+                            firstImg = images.getChildren().iterator().next().getValue(String.class);
                         }
-                        // API trả về rỗng hoặc lỗi → dùng mock
-                        loadMockProducts(titleUpper);
-                    }
 
-                    @Override
-                    public void onFailure(
-                            retrofit2.Call<com.example.saive.network.dto.ProductListResponse> call,
-                            Throwable t) {
-                        // Không kết nối được server → dùng mock
-                        loadMockProducts(titleUpper);
+                        String priceStr = "0";
+                        if (priceObj instanceof Number) {
+                            priceStr = com.example.saive.utils.PriceFormatter.formatPrice(((Number) priceObj).doubleValue());
+                        } else if (priceObj instanceof String) {
+                            priceStr = (String) priceObj;
+                        }
+
+                        Product p = new Product(prodName, priceStr, R.drawable.model1, categoryId);
+                        p.setImageUrl(firstImg);
+                        productList.add(p);
                     }
-                });
+                    if (!productList.isEmpty()) {
+                        productAdapter.notifyDataSetChanged();
+                        return;
+                    }
+                }
+                loadMockProducts(titleUpper);
+            }
+
+            @Override
+            public void onCancelled(@androidx.annotation.NonNull com.google.firebase.database.DatabaseError error) {
+                loadMockProducts(titleUpper);
+            }
+        });
     }
 
     /**
@@ -329,33 +335,8 @@ public class CollectionDetailActivity extends BaseActivity {
     }
 
     private void loadMockProducts(String titleUpper) {
+        // Removed local mock fallback to only display Firebase products
         productList.clear();
-        if (titleUpper.contains("MONOCHROME")) {
-            productList.add(new Product(getString(R.string.prod_noir_coat), getString(R.string.price_3450), R.drawable.model2, "Monochrome"));
-            productList.add(new Product(getString(R.string.prod_city_trousers), getString(R.string.price_1150), R.drawable.pant1, "Monochrome"));
-            productList.add(new Product(getString(R.string.prod_min_knit), getString(R.string.price_950), R.drawable.jacket1, "Monochrome"));
-            productList.add(new Product(getString(R.string.prod_archive_tote), getString(R.string.price_1800), R.drawable.banner2, "Monochrome"));
-        } else if (titleUpper.contains("AUTUMN") || titleUpper.contains("WINTER")) {
-            productList.add(new Product(getString(R.string.prod_wool_scarf), getString(R.string.price_550), R.drawable.atumncollection1, "Autumn"));
-            productList.add(new Product(getString(R.string.prod_double_blazer), getString(R.string.price_2950), R.drawable.atumncollection2, "Autumn"));
-            productList.add(new Product(getString(R.string.prod_ankle_boots), getString(R.string.price_2250), R.drawable.model1, "Autumn"));
-            productList.add(new Product(getString(R.string.prod_autumn_trench), getString(R.string.price_4200), R.drawable.atumncollection1, "Autumn"));
-        } else if (titleUpper.contains("ESSENTIALS")) {
-            productList.add(new Product("Modern T-Shirt", "450.000 ₫", R.drawable.tshirt1, "Essentials"));
-            productList.add(new Product("Raw Denim", "1.200.000 ₫", R.drawable.pant2, "Essentials"));
-            productList.add(new Product("Structured Blazer", "2.500.000 ₫", R.drawable.jacket3, "Essentials"));
-            productList.add(new Product("Canvas Tote", "350.000 ₫", R.drawable.banner3, "Essentials"));
-        } else if (titleUpper.contains("URBAN ARCHIVE")) {
-            productList.add(new Product("Tech Parka", "3.200.000 ₫", R.drawable.jacket2, "Archive"));
-            productList.add(new Product("Cargo Trousers", "1.100.000 ₫", R.drawable.pant2, "Archive"));
-            productList.add(new Product("Beanie", "250.000 ₫", R.drawable.model1, "Archive"));
-            productList.add(new Product("Crossbody Bag", "850.000 ₫", R.drawable.banner2, "Archive"));
-        } else {
-            productList.add(new Product(getString(R.string.prod_silk_gown), getString(R.string.price_2850), R.drawable.model2, "Silk"));
-            productList.add(new Product(getString(R.string.prod_flowing_pants), getString(R.string.price_1250), R.drawable.banner2, "Silk"));
-            productList.add(new Product(getString(R.string.prod_min_top), getString(R.string.price_850), R.drawable.banner1, "Silk"));
-            productList.add(new Product(getString(R.string.prod_silk_blazer), getString(R.string.price_2100), R.drawable.model2, "Silk"));
-        }
         productAdapter.notifyDataSetChanged();
     }
 }

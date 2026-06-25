@@ -19,8 +19,6 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.example.saive.R;
 import com.example.saive.adapters.BottomSheetOptionAdapter;
 import com.example.saive.base.BaseActivity;
-import com.example.saive.network.RetrofitClient;
-import com.example.saive.network.dto.UpdateProfileRequest;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.datepicker.MaterialDatePicker;
 import com.google.android.material.imageview.ShapeableImageView;
@@ -29,10 +27,6 @@ import java.util.Arrays;
 import java.util.Calendar;
 import java.util.List;
 import java.util.TimeZone;
-
-import retrofit2.Call;
-import retrofit2.Callback;
-import retrofit2.Response;
 
 public class EditProfileActivity extends BaseActivity {
 
@@ -155,7 +149,7 @@ public class EditProfileActivity extends BaseActivity {
                         .putString("dob", dob)
                         .apply();
 
-                Toast.makeText(this, "Birthday saved: " + dob, Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, getString(R.string.birthday_saved_format, dob), Toast.LENGTH_SHORT).show();
             });
 
             picker.show(getSupportFragmentManager(), "DOB_PICKER");
@@ -193,87 +187,94 @@ public class EditProfileActivity extends BaseActivity {
     }
 
     private void loadSavedData() {
-        SharedPreferences prefs = getSharedPreferences(USER_PREFS, MODE_PRIVATE);
+        com.example.saive.utils.UserSession session = com.example.saive.utils.UserSession.getInstance();
 
-        String name = prefs.getString("user_name", "");
-        if (!name.isEmpty()) {
+        String name = session.getDisplayName();
+        if (name != null && !name.isEmpty()) {
             etName.setText(name);
         }
 
-        String dob = prefs.getString("dob", "");
-        if (!dob.isEmpty()) {
-            tvDob.setText(dob);
-            tvDob.setTextColor(getColor(R.color.colorNoirBlack));
-        }
-
-        String gender = prefs.getString("gender", "");
-        if (!gender.isEmpty()) {
-            tvGender.setText(gender);
-            tvGender.setTextColor(getColor(R.color.colorNoirBlack));
-        }
-
-        String avatarUri = prefs.getString("avatar_uri", "");
-        if (!avatarUri.isEmpty()) {
-            try {
-                Uri uri = Uri.parse(avatarUri);
-                com.example.saive.utils.ImageUtils.setSafeImage(ivAvatar, uri);
-            } catch (Exception ignored) {
-            }
+        // DOB & Gender: thử lấy từ Firebase DB (nếu có)
+        String userId = session.getUserId();
+        if (userId != null && !userId.isEmpty()) {
+            com.example.saive.admin.connectors.FirebaseConnector.getDatabase()
+                    .getReference("Users").child(userId)
+                    .addListenerForSingleValueEvent(new com.google.firebase.database.ValueEventListener() {
+                        @Override
+                        public void onDataChange(@androidx.annotation.NonNull com.google.firebase.database.DataSnapshot snapshot) {
+                            String dob = snapshot.child("dob").getValue(String.class);
+                            if (dob == null) dob = snapshot.child("DateOfBirth").getValue(String.class);
+                            if (dob != null && !dob.isEmpty()) {
+                                tvDob.setText(dob);
+                                tvDob.setTextColor(getColor(R.color.colorNoirBlack));
+                            }
+                            String gender = snapshot.child("gender").getValue(String.class);
+                            if (gender == null) gender = snapshot.child("Gender").getValue(String.class);
+                            if (gender != null && !gender.isEmpty()) {
+                                tvGender.setText(gender);
+                                tvGender.setTextColor(getColor(R.color.colorNoirBlack));
+                            }
+                            String avatar = snapshot.child("avatarUrl").getValue(String.class);
+                            if (avatar == null) avatar = snapshot.child("AvatarUrl").getValue(String.class);
+                            if (avatar != null && !avatar.isEmpty()) {
+                                try {
+                                    com.example.saive.utils.ImageUtils.setSafeImage(ivAvatar, android.net.Uri.parse(avatar));
+                                } catch (Exception ignored) {}
+                            }
+                        }
+                        @Override
+                        public void onCancelled(@androidx.annotation.NonNull com.google.firebase.database.DatabaseError error) {}
+                    });
         }
     }
 
-    // ─────────────────────────────────────────────────────────
-    // Đồng bộ DOB & Gender lên server qua PUT /users/{userId}
-    // ─────────────────────────────────────────────────────────
+    // ────────────────────────────────────────────────────────────
+    // Đồng bộ đế DOB & Gender lên Firebase DB
+    // ────────────────────────────────────────────────────────────
     private void syncProfileToServer() {
-        SharedPreferences prefs = getSharedPreferences(USER_PREFS, MODE_PRIVATE);
-        String userId = prefs.getString("user_id", "");
+        com.example.saive.utils.UserSession session = com.example.saive.utils.UserSession.getInstance();
+        String userId = session.getUserId();
 
-        if (userId.isEmpty()) {
-            // Người dùng chưa đăng nhập → chỉ lưu local
-            Toast.makeText(this, "Đã lưu thông tin!", Toast.LENGTH_SHORT).show();
+        String dob = tvDob.getText().toString();
+        String gender = tvGender.getText().toString();
+        String name = etName.getText().toString().trim();
+
+        if (userId == null || userId.isEmpty()) {
+            // Chưa đăng nhập → chỉ cập nhật cache in-memory
+            session.setCache(null, session.getEmail(), name, session.getRole(),
+                    session.getAvatarUrl(), session.getPhone());
+            Toast.makeText(this, R.string.toast_update_success, Toast.LENGTH_SHORT).show();
             finish();
             return;
         }
 
-        String dob = prefs.getString("dob", "");
-        String gender = prefs.getString("gender", "");
-        String name = etName.getText().toString().trim();
-        String phone = prefs.getString("user_phone", "");
+        // Cập nhật cache in-memory
+        session.setCache(userId, session.getEmail(), name, session.getRole(),
+                session.getAvatarUrl(), session.getPhone());
 
-        // Save name to prefs so ProfileActivity sees it
-        prefs.edit().putString("user_name", name).apply();
-
-        UpdateProfileRequest request = new UpdateProfileRequest(dob, gender, name, phone);
-
-        // Disable nút để tránh double-tap
+        // Cập nhật lên Firebase DB
         findViewById(R.id.btnSaveProfile).setEnabled(false);
 
-        RetrofitClient.getInstance().getApiService()
-                .updateProfile(userId, request)
-                .enqueue(new Callback<Void>() {
-                    @Override
-                    public void onResponse(Call<Void> call, Response<Void> response) {
-                        findViewById(R.id.btnSaveProfile).setEnabled(true);
-                        if (response.isSuccessful()) {
-                            Toast.makeText(EditProfileActivity.this,
-                                    "Cập nhật hồ sơ thành công!", Toast.LENGTH_SHORT).show();
-                        } else {
-                            // Server trả lỗi nhưng dữ liệu đã lưu local
-                            Toast.makeText(EditProfileActivity.this,
-                                    "Đã lưu cục bộ (server: " + response.code() + ")", Toast.LENGTH_SHORT).show();
-                        }
-                        finish();
-                    }
+        java.util.Map<String, Object> updates = new java.util.HashMap<>();
+        updates.put("fullname", name);
+        updates.put("DisplayName", name);
+        updates.put("dob", dob);
+        updates.put("DateOfBirth", dob);
+        updates.put("gender", gender);
+        updates.put("Gender", gender);
 
-                    @Override
-                    public void onFailure(Call<Void> call, Throwable t) {
-                        findViewById(R.id.btnSaveProfile).setEnabled(true);
-                        // Không có mạng → vẫn lưu local, thông báo người dùng
+        com.example.saive.admin.connectors.FirebaseConnector.getDatabase().getReference("Users")
+                .child(userId).updateChildren(updates)
+                .addOnCompleteListener(task -> {
+                    findViewById(R.id.btnSaveProfile).setEnabled(true);
+                    if (task.isSuccessful()) {
+                        Toast.makeText(EditProfileActivity.this, "Cập nhật hồ sơ thành công!", Toast.LENGTH_SHORT).show();
+                    } else {
                         Toast.makeText(EditProfileActivity.this,
-                                "Đã lưu cục bộ (không có kết nối mạng)", Toast.LENGTH_SHORT).show();
-                        finish();
+                                "Lỗi cập nhật: " + (task.getException() != null ? task.getException().getMessage() : "?"),
+                                Toast.LENGTH_SHORT).show();
                     }
+                    finish();
                 });
     }
 

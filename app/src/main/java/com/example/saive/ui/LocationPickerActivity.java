@@ -126,7 +126,7 @@ public class LocationPickerActivity extends BaseActivity implements OnMapReadyCa
             if (!currentSelectedAddress.isEmpty()) {
                 returnLocation(currentSelectedAddress);
             } else {
-                Toast.makeText(this, "Please select a location on map", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, R.string.error_select_location, Toast.LENGTH_SHORT).show();
             }
         });
     }

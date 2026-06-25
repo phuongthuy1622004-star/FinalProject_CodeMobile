@@ -101,15 +101,10 @@ public class SearchActivity extends BaseActivity {
 
     private void setupData() {
         allProducts = new ArrayList<>();
-        // Mock all products from the app
-        allProducts.add(new Product(getString(R.string.prod_noir_coat), getString(R.string.price_1150), R.drawable.jacket1, getString(R.string.cat_jacket)));
-        allProducts.add(new Product(getString(R.string.prod_min_knit), getString(R.string.price_950), R.drawable.tshirt1, getString(R.string.cat_tshirt)));
-        allProducts.add(new Product(getString(R.string.prod_city_trousers), getString(R.string.price_1150), R.drawable.pant1, getString(R.string.cat_jeans)));
-        allProducts.add(new Product(getString(R.string.prod_archive_tote), getString(R.string.price_1800), R.drawable.sunglass1, getString(R.string.cat_sunglasses)));
-        allProducts.add(new Product(getString(R.string.prod_autumn_trench), getString(R.string.price_2250), R.drawable.jacket2, getString(R.string.cat_jacket)));
-        allProducts.add(new Product(getString(R.string.prod_silk_blazer), getString(R.string.price_2850), R.drawable.tshirt1, getString(R.string.cat_tshirt)));
-        allProducts.add(new Product(getString(R.string.prod_double_blazer), getString(R.string.price_2850), R.drawable.jacket3, getString(R.string.cat_jacket)));
-        allProducts.add(new Product(getString(R.string.prod_min_top), getString(R.string.price_550), R.drawable.tshirt2, getString(R.string.cat_tshirt)));
+        List<Product> firebaseProducts = com.example.saive.utils.DataManager.getInstance(this).getProducts();
+        if (firebaseProducts != null && !firebaseProducts.isEmpty()) {
+            allProducts.addAll(firebaseProducts);
+        }
     }
 
     private void setupListeners() {

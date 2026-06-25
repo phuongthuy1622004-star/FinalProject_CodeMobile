@@ -6,46 +6,29 @@
             android:icon="@drawable/ic_all"
             android:title="@string/admin_dashboard_title" />
         <item
-            android:id="@+id/nav_inventory"
-            android:icon="@drawable/inventoryicon"
-            android:title="@string/admin_menu_inventory" />
-        <item
             android:id="@+id/nav_orders"
             android:icon="@drawable/ordericonadmin"
-            android:title="@string/admin_menu_orders" />
+            android:title="@string/admin_order_mgmt" />
         <item
-            android:id="@+id/nav_notifications"
-            android:icon="@drawable/ic_notifications"
-            android:title="Notifications" />
+            android:id="@+id/nav_users"
+            android:icon="@drawable/ic_profile"
+            android:title="@string/admin_menu_users" />
         <item
-            android:id="@+id/nav_flash_sale"
-            android:icon="@drawable/ic_coupon"
-            android:title="@string/admin_menu_flashsale" />
+            android:id="@+id/nav_reviews"
+            android:icon="@drawable/ic_favorite"
+            android:title="@string/admin_review_mgmt" />
+        <item
+            android:id="@+id/nav_blogs"
+            android:icon="@drawable/ic_menu"
+            android:title="@string/admin_stats_blogs" />
     </group>
 
-    <item android:title="@string/admin_recent_activity">
+    <item android:title="@string/cat_system">
         <menu>
-            <item
-                android:id="@+id/nav_users"
-                android:icon="@drawable/ic_profile"
-                android:title="@string/admin_menu_users" />
-            <item
-                android:id="@+id/nav_marketing"
-                android:icon="@drawable/ic_coupon"
-                android:title="@string/admin_menu_marketing" />
-            <item
-                android:id="@+id/nav_reviews"
-                android:icon="@drawable/ic_favorite"
-                android:title="Review Moderation" />
             <item
                 android:id="@+id/nav_language"
                 android:icon="@drawable/ic_menu"
                 android:title="@string/menu_language" />
-        </menu>
-    </item>
-
-    <item android:title="@string/profile_header">
-        <menu>
             <item
                 android:id="@+id/nav_logout"
                 android:icon="@drawable/ic_logout"

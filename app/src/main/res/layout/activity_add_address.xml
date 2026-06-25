@@ -167,7 +167,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
                     android:background="@android:color/transparent"
-                    android:hint="9 số còn lại"
+                    android:hint="@string/hint_phone_remaining"
                     android:inputType="phone"
                     android:maxLength="9"
                     android:textColor="@color/colorNoirBlack"

@@ -21,7 +21,7 @@
         style="@style/TextAppearance.Saive.SectionHeader"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="Select Shipping Address"
+        android:text="@string/select_shipping_address"
         android:textColor="@color/colorNoirBlack"
         android:textSize="18sp" />
 
@@ -40,7 +40,7 @@
         android:layout_height="56dp"
         android:layout_marginTop="16dp"
         android:background="@drawable/bg_rounded_maroon_btn"
-        android:text="ADD NEW ADDRESS"
+        android:text="@string/add_new_address_caps"
         android:textAllCaps="false"
         android:textColor="@color/white"
         android:textStyle="bold" />

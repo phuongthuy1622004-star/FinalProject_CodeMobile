@@ -265,6 +265,25 @@
                     android:textSize="12sp"
                     android:textColor="@color/colorAccentBrand" />
 
+                <!-- Recommendation Button -->
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnRecommendation"
+                    android:layout_width="match_parent"
+                    android:layout_height="52dp"
+                    android:layout_marginTop="16dp"
+                    android:backgroundTint="@color/colorMaroon"
+                    android:text="@string/btn_shop_the_look"
+                    android:textColor="@color/colorAlwaysWhite"
+                    android:textSize="13sp"
+                    android:letterSpacing="0.1"
+                    app:icon="@drawable/ic_hanger"
+                    app:iconTint="@color/colorAlwaysWhite"
+                    app:iconGravity="textStart"
+                    app:cornerRadius="8dp"
+                    android:visibility="gone"
+                    style="@style/Widget.MaterialComponents.Button"
+                    tools:visibility="visible" />
+
                 <!-- Size Selection -->
                 <LinearLayout
                     android:id="@+id/sizeSelectionContainer"

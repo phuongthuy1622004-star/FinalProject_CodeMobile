@@ -21,14 +21,9 @@ import com.example.saive.base.BaseActivity;
 import com.example.saive.models.Coupon;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.button.MaterialButton;
-import com.example.saive.network.RetrofitClient;
-import com.example.saive.network.dto.CouponListResponse;
 import com.example.saive.utils.DataManager;
 import java.util.ArrayList;
 import java.util.List;
-import retrofit2.Call;
-import retrofit2.Callback;
-import retrofit2.Response;
 
 public class CouponActivity extends BaseActivity {
 
@@ -149,38 +144,42 @@ public class CouponActivity extends BaseActivity {
 
     private void fetchCouponsFromServer() {
         try {
-            RetrofitClient.getInstance().getApiService().getCoupons().enqueue(new Callback<CouponListResponse>() {
+            com.google.firebase.database.DatabaseReference couponsRef = 
+                com.example.saive.admin.connectors.FirebaseConnector.getDatabase().getReference("Coupons");
+            
+            couponsRef.addListenerForSingleValueEvent(new com.google.firebase.database.ValueEventListener() {
                 @Override
-                public void onResponse(Call<CouponListResponse> call, Response<CouponListResponse> response) {
-                    try {
-                        if (response.isSuccessful() && response.body() != null && response.body().getData() != null) {
-                            List<Coupon> serverCoupons = new ArrayList<>();
-                            for (CouponListResponse.MongoCoupon mc : response.body().getData()) {
-                                serverCoupons.add(new Coupon(
-                                        mc.getTitle(),
-                                        mc.getDescription(),
-                                        mc.getDiscount(),
-                                        mc.getExpiryDate(),
-                                        mc.getCode(),
-                                        mc.getStatus(),
-                                        mc.getPointsRequired()
-                                ));
-                            }
-                            if (!serverCoupons.isEmpty()) {
-                                couponList.clear();
-                                couponList.addAll(serverCoupons);
-                                dataManager.saveCoupons(serverCoupons);
-                                adapter.notifyDataSetChanged();
+                public void onDataChange(@androidx.annotation.NonNull com.google.firebase.database.DataSnapshot snapshot) {
+                    if (snapshot.exists()) {
+                        List<Coupon> serverCoupons = new ArrayList<>();
+                        for (com.google.firebase.database.DataSnapshot child : snapshot.getChildren()) {
+                            try {
+                                String title = child.child("Title").getValue(String.class);
+                                String desc = child.child("Description").getValue(String.class);
+                                String discount = child.child("Discount").getValue(String.class);
+                                String expiryDate = child.child("ExpiryDate").getValue(String.class);
+                                String code = child.child("Code").getValue(String.class);
+                                String status = child.child("Status").getValue(String.class);
+                                Integer points = child.child("PointsRequired").getValue(Integer.class);
+                                if (points == null) points = 0;
+
+                                serverCoupons.add(new Coupon(title, desc, discount, expiryDate, code, status, points));
+                            } catch (Exception e) {
+                                android.util.Log.e("CouponActivity", "Error parsing coupon", e);
                             }
                         }
-                    } catch (Exception e) {
-                        android.util.Log.e("CouponActivity", "Error processing coupons response", e);
+                        if (!serverCoupons.isEmpty()) {
+                            couponList.clear();
+                            couponList.addAll(serverCoupons);
+                            dataManager.saveCoupons(serverCoupons);
+                            adapter.notifyDataSetChanged();
+                        }
                     }
                 }
 
                 @Override
-                public void onFailure(Call<CouponListResponse> call, Throwable t) {
-                    android.util.Log.e("CouponActivity", "Fetch coupons failed", t);
+                public void onCancelled(@androidx.annotation.NonNull com.google.firebase.database.DatabaseError error) {
+                    android.util.Log.e("CouponActivity", "Firebase Coupons Cancelled", error.toException());
                 }
             });
         } catch (Exception e) {

@@ -21,7 +21,7 @@
                 android:layout_toStartOf="@id/btnSizeGuide"
             android:layout_height="wrap_content"
             android:layout_centerVertical="true"
-            android:text="Select Size"
+            android:text="@string/select_size"
             android:textSize="20sp" />
 
         <LinearLayout
